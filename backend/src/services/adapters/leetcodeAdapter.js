@@ -204,37 +204,61 @@ async function fetchProfile(handle) {
     // prevent the rest of the LeetCode profile from syncing.
     const activityMap = new Map();
     let calendarMeta = { streak: 0, totalActiveDays: 0 };
+    let metaLocked = false;
 
-    for (const year of [new Date().getFullYear(), new Date().getFullYear() - 1]) {
+    const currentYear = new Date().getUTCFullYear();
+    for (const year of [null, currentYear, currentYear - 1]) {
         try {
-            const calendarQuery = `
-                query userCalendar($username: String!, $year: Int) {
-                    matchedUser(username: $username) {
-                        userCalendar(year: $year) {
-                            streak
-                            totalActiveDays
-                            submissionCalendar
+            const calendarQuery = year === null
+                ? `
+                    query userCalendar($username: String!) {
+                        matchedUser(username: $username) {
+                            userCalendar {
+                                streak
+                                totalActiveDays
+                                submissionCalendar
+                            }
                         }
                     }
-                }
-            `;
-            const calendarData = await graphql(calendarQuery, { username, year });
+                `
+                : `
+                    query userCalendar($username: String!, $year: Int) {
+                        matchedUser(username: $username) {
+                            userCalendar(year: $year) {
+                                streak
+                                totalActiveDays
+                                submissionCalendar
+                            }
+                        }
+                    }
+                `;
+            const variables = year === null ? { username } : { username, year };
+            const calendarData = await graphql(calendarQuery, variables);
             const raw = calendarData?.matchedUser?.userCalendar;
             if (!raw) continue;
 
-            calendarMeta = {
-                streak: Number(raw.streak) || calendarMeta.streak,
-                totalActiveDays: Number(raw.totalActiveDays) || calendarMeta.totalActiveDays
-            };
+            if (!metaLocked) {
+                calendarMeta = {
+                    streak: Number(raw.streak) || 0,
+                    totalActiveDays: Number(raw.totalActiveDays) || 0
+                };
+                if (year === null) {
+                    metaLocked = true;
+                }
+            }
 
             let parsed = raw.submissionCalendar;
             if (typeof parsed === "string") parsed = JSON.parse(parsed || "{}");
 
             if (parsed && typeof parsed === "object") {
                 for (const [timestamp, count] of Object.entries(parsed)) {
-                    const date = new Date(Number(timestamp) * 1000);
+                    const tsNum = Number(timestamp);
+                    if (!Number.isFinite(tsNum)) continue;
+                    const date = new Date(tsNum * 1000);
                     if (!Number.isNaN(date.getTime())) {
-                        activityMap.set(date.toISOString().slice(0, 10), Math.max(0, Number(count) || 0));
+                        const key = date.toISOString().slice(0, 10);
+                        const val = Math.max(0, Number(count) || 0);
+                        activityMap.set(key, Math.max(activityMap.get(key) || 0, val));
                     }
                 }
             }
@@ -244,12 +268,14 @@ async function fetchProfile(handle) {
         }
     }
 
+    const days = Array.from(activityMap.entries())
+        .map(([date, count]) => ({ date, count }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
     const activityCalendar = {
         streak: calendarMeta.streak,
-        totalActiveDays: calendarMeta.totalActiveDays,
-        days: Array.from(activityMap.entries())
-            .map(([date, count]) => ({ date, count }))
-            .sort((a, b) => a.date.localeCompare(b.date))
+        totalActiveDays: calendarMeta.totalActiveDays || days.filter(d => d.count > 0).length,
+        days
     };
     return {
         platform: "leetcode",

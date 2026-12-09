@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarDays, Clock3, ExternalLink, Search, Bookmark,
@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api from "../lib/api";
+import NotificationBell from "../components/NotificationBell";
 
 const platforms = [
   { id: "all", label: "All platforms" },
@@ -65,6 +66,7 @@ function makeDemoContests() {
 
 function getStatus(contest) {
   const start = new Date(contest.startTime).getTime();
+  if (!Number.isFinite(start)) return "unknown";
   const end = start + (Number(contest.durationSeconds) || 0) * 1000;
   const now = Date.now();
 
@@ -104,10 +106,11 @@ const platformColors = {
 
 function ContestCard({ contest, saved, onToggleSave, now }) {
   const status = getStatus(contest);
-  const start = new Date(contest.startTime);
-  const end = new Date(
-    start.getTime() + (Number(contest.durationSeconds) || 0) * 1000
-  );
+  const hasSchedule = status !== "unknown";
+  const start = hasSchedule ? new Date(contest.startTime) : null;
+  const end = hasSchedule
+    ? new Date(start.getTime() + (Number(contest.durationSeconds) || 0) * 1000)
+    : null;
 
   const countdownTarget = status === "ongoing" ? end : start;
   const countdownLabel = status === "ongoing" ? "Ends in" : "Starts in";
@@ -136,22 +139,24 @@ function ContestCard({ contest, saved, onToggleSave, now }) {
       <div className="mb-4 space-y-2 text-sm text-slate-500">
         <div className="flex items-center gap-2">
           <CalendarDays size={16} />
-          {formatDate(contest.startTime)}
+          {hasSchedule ? formatDate(contest.startTime) : "Schedule unavailable"}
         </div>
         <div className="flex items-center gap-2">
           <Clock3 size={16} />
-          {Math.round((contest.durationSeconds || 0) / 60)} minutes
+          {contest.durationSeconds != null
+            ? `${Math.round((contest.durationSeconds || 0) / 60)} minutes`
+            : "Duration unavailable"}
         </div>
       </div>
 
       <div className="mb-4 rounded-xl bg-slate-50 p-3">
         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          {status === "finished" ? "Contest ended" : countdownLabel}
+          {status === "finished" ? "Contest ended" : status === "unknown" ? "Schedule unavailable" : countdownLabel}
         </p>
         <p className="font-mono text-lg font-bold text-slate-800">
           {status === "finished"
             ? "Completed"
-            : formatCountdown(countdownTarget)}
+            : hasSchedule ? formatCountdown(countdownTarget) : "Saved contest"}
         </p>
       </div>
 
@@ -163,7 +168,7 @@ function ContestCard({ contest, saved, onToggleSave, now }) {
               ? "bg-sky-100 text-sky-700"
               : "bg-slate-100 text-slate-500"
         }`}>
-          {status === "ongoing" ? "Live now" : status}
+          {status === "ongoing" ? "Live now" : status === "unknown" ? "Saved" : status}
         </span>
 
         {contest.url && (
@@ -305,7 +310,9 @@ export default function ContestPage() {
           platform: contest.platform,
           contestId: contest.contestId,
           name: contest.name,
-          url: contest.url
+          url: contest.url,
+          startTime: contest.startTime || null,
+          durationSeconds: contest.durationSeconds ?? null
         }];
 
     setSaved(next);
@@ -313,9 +320,18 @@ export default function ContestPage() {
   }
 
   const filtered = useMemo(() => {
-    return contests.filter(contest => {
+    const source = status === "saved"
+      ? saved.map(item => {
+          const current = contests.find(contest =>
+            `${contest.platform}:${contest.contestId}` === item.key
+          );
+          return current ? { ...item, ...current } : item;
+        })
+      : contests;
+
+    return source.filter(contest => {
       const currentStatus = getStatus(contest);
-      const matchesStatus = status === "all" ||
+      const matchesStatus = status === "all" || status === "saved" ||
         (status === "live" ? currentStatus === "ongoing" : currentStatus === status);
 
       const matchesPlatform = platform === "all" ||
@@ -350,9 +366,12 @@ export default function ContestPage() {
             CodeAtlas
           </Link>
 
-          <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-sky-600">
-            <ArrowLeft size={16} /> Dashboard
-          </Link>
+          <div className="flex items-center gap-3">
+            <NotificationBell demoMode={demoMode} />
+            <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-sky-600">
+              <ArrowLeft size={16} /> Dashboard
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -493,7 +512,7 @@ export default function ContestPage() {
           </div>
         )}
 
-        {loading ? (
+        {loading && status !== "saved" ? (
           <div className="rounded-2xl bg-white py-20 text-center text-slate-500">
             <RefreshCw className="mx-auto mb-3 animate-spin" />
             Loading contests...

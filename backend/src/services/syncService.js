@@ -48,8 +48,8 @@ async function syncAccount(accountId, userId) {
             user: account.user,
             rating: profile.stats.rating,
             maxRating: profile.stats.maxRating,
-            globalRank: null,
-            countryRank: null,
+            globalRank: profile.stats.globalRank,
+            countryRank: profile.stats.countryRank,
             problemsSolved: profile.stats.problemsSolved,
       easyProblemsSolved: profile.stats.easyProblemsSolved || 0,
       mediumProblemsSolved: profile.stats.mediumProblemsSolved || 0,
@@ -57,6 +57,7 @@ async function syncAccount(accountId, userId) {
             contestsParticipated: profile.stats.contestsParticipated,
             totalSubmissions: profile.stats.totalSubmissions,
             acceptedSubmissions: profile.stats.acceptedSubmissions,
+            availableMetrics: profile.stats.availableMetrics,
             capturedAt: profile.fetchedAt
         });
 

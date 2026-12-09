@@ -46,6 +46,91 @@ function compareMetric(profiles, metric, label) {
     };
 }
 
+function compareTopicStats(profiles) {
+    const topicProfiles = profiles.map(profile => {
+        const topics = new Map();
+
+        for (const topic of Array.isArray(profile.topicStats) ? profile.topicStats : []) {
+            if (!topic || typeof topic.slug !== "string" || !topic.slug.trim()) continue;
+            const solved = Number(topic.solved);
+            if (!Number.isFinite(solved) || solved < 0) continue;
+
+            const slug = topic.slug.trim().toLowerCase();
+            const current = topics.get(slug);
+            if (!current || solved > current.solved) {
+                topics.set(slug, {
+                    slug,
+                    name: String(topic.name || topic.slug).trim(),
+                    solved
+                });
+            }
+        }
+
+        return {
+            handle: profile.handle,
+            platform: profile.platform,
+            available: topics.size > 0,
+            topics
+        };
+    });
+
+    const slugs = [...new Set(
+        topicProfiles.flatMap(profile => [...profile.topics.keys()])
+    )];
+    if (!slugs.length) return null;
+
+    const metrics = slugs.map(slug => {
+        const topic = topicProfiles.find(profile => profile.topics.has(slug)).topics.get(slug);
+        const values = topicProfiles.map(profile => ({
+            handle: profile.handle,
+            platform: profile.platform,
+            value: profile.available ? profile.topics.get(slug)?.solved ?? 0 : null
+        }));
+        const availableValues = values
+            .map(item => item.value)
+            .filter(value => typeof value === "number");
+        const highest = Math.max(...availableValues);
+        const lowest = Math.min(...availableValues);
+
+        return {
+            slug,
+            name: topic.name,
+            values,
+            comparable: availableValues.length >= 2,
+            highest,
+            lowest,
+            difference: availableValues.length >= 2 ? highest - lowest : null,
+            leaders: values
+                .filter(item => item.value !== null && item.value === highest)
+                .map(item => item.handle)
+        };
+    }).sort((a, b) => (b.difference ?? -1) - (a.difference ?? -1) || a.name.localeCompare(b.name));
+
+    return {
+        profiles: topicProfiles.map(({ handle, platform }) => ({ handle, platform })),
+        metrics,
+        summary: {
+            topicsCompared: metrics.length,
+            sharedTopics: metrics.filter(metric =>
+                metric.values.every(item => typeof item.value === "number" && item.value > 0)
+            ).length,
+            topicsSolved: topicProfiles.map(profile => ({
+                handle: profile.handle,
+                count: profile.available
+                    ? [...profile.topics.values()].filter(topic => topic.solved > 0).length
+                    : null
+            })),
+            taggedSolves: topicProfiles.map(profile => ({
+                handle: profile.handle,
+                count: profile.available
+                    ? [...profile.topics.values()].reduce((sum, topic) => sum + topic.solved, 0)
+                    : null
+            }))
+        },
+        note: "Topic-tag counts can overlap because one solved problem may have multiple tags. Counts show coverage, not skill, and reflect the topic data available from each platform."
+    };
+}
+
 function buildComparison(profiles) {
     const samePlatform = profiles.every(
         profile => profile.platform === profiles[0].platform
@@ -93,6 +178,35 @@ function buildComparison(profiles) {
 
     metrics.push(accuracy);
 
+    if (samePlatform && profiles.some(profile => profile.stats.difficultyStatsAvailable)) {
+        metrics.push(
+            compareMetric(profiles, "easyProblemsSolved", "Easy problems solved"),
+            compareMetric(profiles, "mediumProblemsSolved", "Medium problems solved"),
+            compareMetric(profiles, "hardProblemsSolved", "Hard problems solved")
+        );
+    }
+
+    if (samePlatform && profiles[0].platform === "leetcode") {
+        metrics.push(
+            compareMetric(
+                profiles.map(profile => ({
+                    ...profile,
+                    stats: { currentStreak: profile.stats.activityCalendar?.streak }
+                })),
+                "currentStreak",
+                "Current active streak (days)"
+            ),
+            compareMetric(
+                profiles.map(profile => ({
+                    ...profile,
+                    stats: { totalActiveDays: profile.stats.activityCalendar?.totalActiveDays }
+                })),
+                "totalActiveDays",
+                "Total active days"
+            )
+        );
+    }
+
     // Ratings are compared only within the same platform.
     if (samePlatform) {
         metrics.push(
@@ -105,6 +219,13 @@ function buildComparison(profiles) {
         profiles,
         samePlatform,
         ratingComparisonAvailable: samePlatform,
+        topicComparison: samePlatform
+            ? compareTopicStats(profiles.map(profile => ({
+                handle: profile.handle,
+                platform: profile.platform,
+                topicStats: profile.stats.topicStats
+            })))
+            : null,
         metrics,
         note: samePlatform
             ? "Rating comparison is limited to profiles on the same platform."
@@ -176,6 +297,7 @@ async function compareProfiles(requestedProfiles) {
 
 module.exports = {
     compareMetric,
+    compareTopicStats,
     buildComparison,
     compareProfiles
 };

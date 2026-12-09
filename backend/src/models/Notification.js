@@ -12,7 +12,8 @@ const notificationSchema = new mongoose.Schema({
             "contest_reminder",
             "account_sync",
             "system",
-            "achievement"
+            "achievement",
+            "feedback_update"
         ],
         required: true
     },

@@ -18,7 +18,8 @@ const SESSION_KEY = "codeatlas_dev_session";
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [demoMode, setDemoMode] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(true);
 
   useEffect(() => {
     try {
@@ -41,7 +42,7 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem(SESSION_KEY);
     }
 
-    setLoading(false);
+    setSessionLoading(false);
   }, []);
 
   const saveSession = useCallback((data) => {
@@ -152,16 +153,37 @@ export function AuthProvider({ children }) {
   const completeEmailVerification = useCallback((data) => {
     saveSession(data);
   }, [saveSession]);
+
+  const updateUser = useCallback((updates) => {
+    if (!user) return;
+    const updatedUser = {
+      ...user,
+      ...updates,
+      id: user.id || updates.id || updates._id
+    };
+    setUser(updatedUser);
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) {
+      const session = JSON.parse(saved);
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        ...session,
+        user: updatedUser
+      }));
+    }
+  }, [user]);
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
+        sessionLoading,
         demoMode,
         isAuthenticated: Boolean(user),
         register,
         resendVerification,
         completeEmailVerification,
+        updateUser,
         login,
         logout,
         startDemo

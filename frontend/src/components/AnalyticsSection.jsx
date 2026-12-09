@@ -42,16 +42,15 @@ function MetricCard({ label, value, detail, icon: Icon, color }) {
         </div>
       </div>
       <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
-        {Number(value || 0).toLocaleString("en-IN")}
+        {typeof value === "number" ? value.toLocaleString("en-IN") : value}
       </p>
       <p className="mt-1 text-xs text-slate-400">{detail}</p>
     </div>
   );
 }
 
-export default function AnalyticsSection({ accounts, demoMode }) {
+export default function AnalyticsSection({ accounts, demoMode, selectedPlatform = "all" }) {
   const [history, setHistory] = useState([]);
-  const [overview, setOverview] = useState(null);
   const [selectedId, setSelectedId] = useState("");
   const [range, setRange] = useState("6m");
   const [loading, setLoading] = useState(!demoMode);
@@ -73,7 +72,6 @@ export default function AnalyticsSection({ accounts, demoMode }) {
 
         if (active) {
           setHistory(demo);
-          setOverview(null);
           setLoading(false);
         }
         return;
@@ -82,7 +80,6 @@ export default function AnalyticsSection({ accounts, demoMode }) {
       if (!accounts.length) {
         if (active) {
           setHistory([]);
-          setOverview(null);
           setLoading(false);
         }
         return;
@@ -91,8 +88,6 @@ export default function AnalyticsSection({ accounts, demoMode }) {
       setLoading(true);
 
       try {
-        const overviewResponse = await api.get("/analytics/overview");
-
         const results = await Promise.allSettled(
           accounts.map(account =>
             api.get(`/analytics/history/${account._id}`)
@@ -100,8 +95,6 @@ export default function AnalyticsSection({ accounts, demoMode }) {
         );
 
         if (!active) return;
-
-        setOverview(overviewResponse.data);
 
         const histories = results.map((result, index) => {
           const account = accounts[index];
@@ -185,27 +178,35 @@ export default function AnalyticsSection({ accounts, demoMode }) {
       }));
   }, [selectedHistory, range]);
 
-  const solvedData = useMemo(() => accounts.map(account => ({
-    platform: account.platform.charAt(0).toUpperCase() + account.platform.slice(1),
-    solved: account.currentStats?.problemsSolved || 0
-  })), [accounts]);
+  const solvedData = useMemo(() => {
+    const totalsByPlatform = new Map();
+    accounts.forEach(account => {
+      const platform = account.platform.charAt(0).toUpperCase() + account.platform.slice(1);
+      totalsByPlatform.set(
+        platform,
+        (totalsByPlatform.get(platform) || 0) + (account.currentStats?.problemsSolved || 0)
+      );
+    });
+
+    return [...totalsByPlatform].map(([platform, solved]) => ({ platform, solved }));
+  }, [accounts]);
 
   const selectedAccount = accounts.find(account => account._id === selectedId)
     || accounts[0];
 
-  const currentRating = selectedAccount?.currentStats?.rating || 0;
-  const bestRating = selectedAccount?.currentStats?.maxRating || currentRating;
+  const currentRating = selectedPlatform === "all"
+    ? "Mixed"
+    : selectedAccount?.currentStats?.rating || 0;
 
   const totalSolved = accounts.reduce(
     (sum, account) => sum + (account.currentStats?.problemsSolved || 0),
     0
   );
 
-  const totalContests = overview?.totals?.contestsParticipated ??
-    accounts.reduce(
-      (sum, account) => sum + (account.currentStats?.contestsParticipated || 0),
-      0
-    );
+  const totalContests = accounts.reduce(
+    (sum, account) => sum + (account.currentStats?.contestsParticipated || 0),
+    0
+  );
 
   const verifiedCount = accounts.filter(account => account.isVerified).length;
 
@@ -240,28 +241,30 @@ export default function AnalyticsSection({ accounts, demoMode }) {
         <MetricCard
           label="Problems solved"
           value={totalSolved}
-          detail="Combined reported platform totals"
+          detail={selectedPlatform === "all" ? "Combined reported platform totals" : "Reported total for selected platform"}
           icon={Target}
           color="bg-sky-50 text-sky-600"
         />
         <MetricCard
           label="Contests participated"
           value={totalContests}
-          detail="Across connected accounts"
+          detail={selectedPlatform === "all" ? "Across connected accounts" : "Across selected platform accounts"}
           icon={Trophy}
           color="bg-amber-50 text-amber-600"
         />
         <MetricCard
           label="Current rating"
           value={currentRating}
-          detail={selectedAccount ? `${selectedAccount.handle} · selected profile` : "No profile selected"}
+          detail={selectedPlatform === "all"
+            ? "Ratings use different platform scales"
+            : selectedAccount ? `${selectedAccount.handle} · selected profile` : "No profile selected"}
           icon={TrendingUp}
           color="bg-green-50 text-green-600"
         />
         <MetricCard
           label="Verified profiles"
           value={verifiedCount}
-          detail={`Out of ${accounts.length} connected accounts`}
+          detail={`Out of ${accounts.length} selected account${accounts.length === 1 ? "" : "s"}`}
           icon={ShieldCheck}
           color="bg-pink-50 text-pink-600"
         />
@@ -272,7 +275,7 @@ export default function AnalyticsSection({ accounts, demoMode }) {
           <div className="mb-5">
             <h3 className="font-extrabold text-slate-800">Problems by platform</h3>
             <p className="mt-1 text-xs text-slate-400">
-              Reported solved-problem totals for each account.
+              Combined reported solved-problem totals by platform.
             </p>
           </div>
 

@@ -1,4 +1,10 @@
-﻿const PlatformAccount = require("../models/PlatformAccount");
+const crypto = require("crypto");
+const PlatformAccount = require("../models/PlatformAccount");
+const { syncAccount } = require("../services/syncService");
+const {
+    getVerificationInstructions,
+    verifyPlatformOwnership
+} = require("../services/platformVerificationService");
 
 const supportedPlatforms = [
     "codeforces",
@@ -17,7 +23,14 @@ function makeProfileUrl(platform, handle) {
         geeksforgeeks: "https://www.geeksforgeeks.org/user/"
     };
 
-    return urls[platform] + encodeURIComponent(handle);
+    return (urls[platform] || "") + encodeURIComponent(handle);
+}
+
+function safeAccount(account) {
+    const projection = account.toObject ? account.toObject() : { ...account };
+    delete projection.verificationCodeHash;
+    delete projection.verificationExpiresAt;
+    return projection;
 }
 
 exports.addAccount = async (req, res, next) => {
@@ -55,10 +68,27 @@ exports.addAccount = async (req, res, next) => {
             profileUrl: makeProfileUrl(normalizedPlatform, normalizedHandle)
         });
 
+        let latestAccount = account;
+        let syncSucceeded = false;
+        let syncError = null;
+
+        try {
+            const syncResult = await syncAccount(account._id, req.user._id);
+            latestAccount = syncResult.account;
+            syncSucceeded = true;
+        } catch (err) {
+            syncError = err.message || "Initial sync failed";
+            latestAccount = await PlatformAccount.findById(account._id) || account;
+        }
+
         res.status(201).json({
             success: true,
-            message: "Platform account added. Verification is pending.",
-            account
+            message: syncSucceeded
+                ? "Platform account added and synchronized."
+                : `Platform account added, but initial sync failed: ${syncError}`,
+            syncSucceeded,
+            syncError,
+            account: safeAccount(latestAccount)
         });
     } catch (error) {
         if (error.code === 11000) {
@@ -81,7 +111,7 @@ exports.getAccounts = async (req, res, next) => {
         res.status(200).json({
             success: true,
             count: accounts.length,
-            accounts
+            accounts: accounts.map(safeAccount)
         });
     } catch (error) {
         next(error);
@@ -99,39 +129,30 @@ exports.updateAccount = async (req, res, next) => {
             });
         }
 
-        const account = await PlatformAccount.findOneAndUpdate(
-            {
-                _id: req.params.id,
-                user: req.user._id
-            },
-            {
-                handle: handle.trim(),
-                profileUrl: makeProfileUrl(
-                    req.body.platform || "codeforces",
-                    handle.trim()
-                ),
-                verificationStatus: "pending",
-                isVerified: false,
-                syncStatus: "never_synced",
-                lastSyncedAt: null
-            },
-            {
-                new: true,
-                runValidators: true
-            }
-        );
+        const existing = await PlatformAccount.findOne({
+            _id: req.params.id,
+            user: req.user._id
+        });
 
-        if (!account) {
+        if (!existing) {
             return res.status(404).json({
                 success: false,
                 message: "Account not found"
             });
         }
 
+        existing.handle = handle.trim();
+        existing.profileUrl = makeProfileUrl(existing.platform, existing.handle);
+        existing.verificationStatus = "pending";
+        existing.isVerified = false;
+        existing.syncStatus = "never_synced";
+        existing.lastSyncedAt = null;
+        await existing.save();
+
         res.status(200).json({
             success: true,
             message: "Account updated",
-            account
+            account: safeAccount(existing)
         });
     } catch (error) {
         next(error);
@@ -161,9 +182,6 @@ exports.deleteAccount = async (req, res, next) => {
     }
 };
 
-const crypto = require("crypto");
-const { getPublicProfile } = require("../services/leetcodeVerificationService");
-
 exports.startVerification = async (req, res, next) => {
     try {
         const account = await PlatformAccount.findOne({
@@ -175,13 +193,6 @@ exports.startVerification = async (req, res, next) => {
             return res.status(404).json({
                 success: false,
                 message: "Account not found"
-            });
-        }
-
-        if (account.platform !== "leetcode") {
-            return res.status(400).json({
-                success: false,
-                message: "Verification is currently available only for LeetCode."
             });
         }
 
@@ -209,7 +220,7 @@ exports.startVerification = async (req, res, next) => {
             message: "Verification code generated.",
             code,
             expiresAt: account.verificationExpiresAt,
-            instructions: "Add this exact code to your public LeetCode profile About Me section, then return and verify."
+            instructions: getVerificationInstructions(account.platform)
         });
     } catch (error) {
         next(error);
@@ -230,18 +241,11 @@ exports.checkVerification = async (req, res, next) => {
             });
         }
 
-        if (account.platform !== "leetcode") {
-            return res.status(400).json({
-                success: false,
-                message: "Verification is currently available only for LeetCode."
-            });
-        }
-
         if (account.isVerified) {
             return res.status(200).json({
                 success: true,
                 message: "Account is already verified.",
-                account
+                account: safeAccount(account)
             });
         }
 
@@ -286,28 +290,7 @@ exports.checkVerification = async (req, res, next) => {
             });
         }
 
-        const profile = await getPublicProfile(account.handle);
-
-        if (!profile) {
-            return res.status(404).json({
-                success: false,
-                message: "LeetCode profile not found. Check your username."
-            });
-        }
-
-        if (profile.username.toLowerCase() !== account.handle.toLowerCase()) {
-            return res.status(400).json({
-                success: false,
-                message: "The returned LeetCode username does not match."
-            });
-        }
-
-        if (!profile.aboutMe.includes(String(code).trim())) {
-            return res.status(400).json({
-                success: false,
-                message: "Verification code was not found in the public LeetCode About Me section. Save your profile changes and try again."
-            });
-        }
+        await verifyPlatformOwnership(account.platform, account.handle, code);
 
         account.isVerified = true;
         account.verificationStatus = "verified";
@@ -318,11 +301,10 @@ exports.checkVerification = async (req, res, next) => {
 
         return res.status(200).json({
             success: true,
-            message: "LeetCode account ownership verified successfully.",
-            account
+            message: `${account.platform} account ownership verified successfully.`,
+            account: safeAccount(account)
         });
     } catch (error) {
         next(error);
     }
 };
-

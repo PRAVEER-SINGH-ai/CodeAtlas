@@ -1,5 +1,6 @@
-﻿const { verifyAccessToken } = require("../utils/token");
+const { verifyAccessToken } = require("../utils/token");
 const User = require("../models/User");
+const { effectiveRole } = require("../utils/userAccess");
 
 async function protect(req, res, next) {
     try {
@@ -15,7 +16,9 @@ async function protect(req, res, next) {
         const token = authHeader.split(" ")[1];
         const decoded = verifyAccessToken(token);
 
-        const user = await User.findById(decoded.sub).select("-password");
+        const user = await User.findById(decoded.sub)
+            .select("_id name username email role isEmailVerified createdAt updatedAt")
+            .lean();
 
         if (!user) {
             return res.status(401).json({
@@ -24,7 +27,7 @@ async function protect(req, res, next) {
             });
         }
 
-        req.user = user;
+        req.user = { ...user, role: effectiveRole(user) };
         next();
     } catch (error) {
         return res.status(401).json({

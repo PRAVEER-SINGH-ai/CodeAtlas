@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
@@ -12,6 +12,9 @@ const syncRoutes = require("./routes/syncRoutes");
 const comparisonRoutes = require("./routes/comparisonRoutes");
 const contestRoutes = require("./routes/contestRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const feedbackRoutes = require("./routes/feedbackRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const usersRoutes = require("./routes/usersRoutes");
 
 const app = express();
 
@@ -60,6 +63,9 @@ app.use("/api/sync", syncRoutes);
 app.use("/api/compare", comparisonRoutes);
 app.use("/api/contests", contestRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/feedback", feedbackRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/users", usersRoutes);
 
 app.use((req, res) => {
     res.status(404).json({

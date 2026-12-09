@@ -2,10 +2,10 @@
 import { useAuth } from "../context/AuthContext";
 
 export default function ProtectedRoute() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, sessionLoading } = useAuth();
 
   // Wait until the saved session has been restored.
-  if (loading) {
+  if (sessionLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7FAFC]">
         <div className="flex flex-col items-center gap-4">

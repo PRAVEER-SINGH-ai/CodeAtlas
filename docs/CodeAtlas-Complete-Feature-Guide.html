@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CodeAtlas - Complete Feature and Working Guide</title>
+<style>
+@page { size: A4; margin: 14mm 13mm 14mm 13mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #172033; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.48; }
+.cover { height: 267mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; background: linear-gradient(135deg,#07131f,#10263a); color: white; margin: -14mm -13mm 0 -13mm; padding: 22mm; }
+.cover .kicker { color: #66d9ff; text-transform: uppercase; letter-spacing: 3px; font-weight: 800; }
+.cover h1 { font-size: 38pt; line-height: 1.08; margin: 18px 0 12px; }
+.cover .accent { color: #86e85a; }
+.cover p { max-width: 150mm; color: #cbd5e1; font-size: 15pt; }
+.meta { margin-top: 30mm; border-top: 1px solid #34516a; padding-top: 8mm; color: #94a3b8; font-size: 9pt; }
+h1 { color: #0f766e; font-size: 24pt; margin: 0 0 5mm; }
+h2 { color: #0f5f73; font-size: 16pt; margin: 7mm 0 3mm; page-break-after: avoid; }
+h3 { color: #1e293b; font-size: 12pt; margin: 5mm 0 2mm; page-break-after: avoid; }
+.page { page-break-before: always; }
+.small { color: #64748b; font-size: 9pt; }
+.badge { display: inline-block; border-radius: 999px; padding: 2px 8px; margin: 0 4px 4px 0; background: #e8f7fb; color: #06759a; font-size: 8.5pt; font-weight: 700; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.card { border: 1px solid #dbe7ed; border-left: 4px solid #38bdf8; border-radius: 7px; padding: 4mm; background: #fbfdfe; break-inside: avoid; }
+.card.green { border-left-color: #86d66a; }
+.card.amber { border-left-color: #f59e0b; }
+.card.violet { border-left-color: #8b5cf6; }
+.card h3 { margin: 0 0 2mm; }
+.card p { margin: 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9.3pt; }
+th { background: #0f5f73; color: white; text-align: left; }
+th, td { border: 1px solid #d7e2e8; padding: 2.2mm; vertical-align: top; }
+tr:nth-child(even) td { background: #f7fafb; }
+.route { font-family: Consolas, monospace; color: #075985; font-size: 8.8pt; }
+ul { margin-top: 1mm; padding-left: 5mm; }
+li { margin: 1.2mm 0; }
+.callout { border-radius: 7px; border: 1px solid #fde68a; background: #fffbeb; padding: 4mm; margin: 4mm 0; }
+.status { display: inline-block; font-weight: 800; color: #166534; }
+.footer-note { border-top: 1px solid #dbe4ea; margin-top: 8mm; padding-top: 3mm; color: #64748b; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="kicker">Product documentation</div>
+  <h1>CodeAtlas<br><span class="accent">Complete Feature Guide</span></h1>
+  <p>A unified view of every implemented screen, coding-platform integration, account capability, analytics module, API area, and operational behavior.</p>
+  <div class="meta">
+    Repository: PRAVEER-SINGH-ai/CodeAtlas<br>
+    Prepared: 9 December 2026<br>
+    Scope: source-verified frontend and backend inventory
+  </div>
+</section>
+
+<section class="page">
+<h1>1. Product summary</h1>
+<p><strong>CodeAtlas</strong> is a full-stack developer command center that brings competitive programming identities, public platform statistics, contest schedules, comparisons, goals, study lists, and community features into one application.</p>
+<div class="grid">
+  <div class="card"><h3>Platforms</h3><p>Codeforces, LeetCode, CodeChef, AtCoder, and GeeksforGeeks.</p></div>
+  <div class="card green"><h3>Experience</h3><p>Public landing, protected dashboard, authentication flows, community profile pages, and an admin console.</p></div>
+  <div class="card amber"><h3>Core goal</h3><p>Turn distributed competitive programming activity into one searchable and comparable identity.</p></div>
+  <div class="card violet"><h3>Technology</h3><p>React + Vite, Express, MongoDB/Mongoose, JWT/cookies, Recharts, and external platform adapters.</p></div>
+</div>
+<h2>Supported routes</h2>
+<table>
+<tr><th>Route</th><th>Access</th><th>Purpose</th></tr>
+<tr><td class="route">/</td><td>Guest</td><td>Landing page, feature overview, platform strip, onboarding steps.</td></tr>
+<tr><td class="route">/login</td><td>Guest</td><td>Credentials login, remember option, verification recovery.</td></tr>
+<tr><td class="route">/register</td><td>Guest</td><td>Account registration.</td></tr>
+<tr><td class="route">/forgot-password</td><td>Guest</td><td>Request password reset email.</td></tr>
+<tr><td class="route">/reset-password/:token</td><td>Public token</td><td>Set a new password using a reset token.</td></tr>
+<tr><td class="route">/verify-email</td><td>Guest</td><td>Email verification and success state.</td></tr>
+<tr><td class="route">/dashboard</td><td>Protected</td><td>Unified profile and analytics command center.</td></tr>
+<tr><td class="route">/compare</td><td>Protected</td><td>User-to-user or platform-profile comparisons.</td></tr>
+<tr><td class="route">/contests</td><td>Protected</td><td>Contest discovery, filtering, and bookmarks.</td></tr>
+<tr><td class="route">/feedback</td><td>Protected</td><td>Ratings and issue reporting.</td></tr>
+<tr><td class="route">/users/:username</td><td>Protected</td><td>Public profile, connections, editing, logout, account deletion.</td></tr>
+<tr><td class="route">/change-password</td><td>Protected</td><td>Change password while signed in.</td></tr>
+<tr><td class="route">/admin</td><td>Protected admin</td><td>User, review, issue, and platform administration.</td></tr>
+</table>
+<p class="footer-note">Source note: route inventory from <strong>frontend/src/App.jsx</strong>.</p>
+</section>
+
+<section class="page">
+<h1>2. Landing and onboarding</h1>
+<h2>Landing page</h2>
+<ul>
+  <li>Responsive hero with animated hacker-grid and 3D interaction surface.</li>
+  <li>Navigation to registration and the feature section.</li>
+  <li>“Five supported platforms” and “ratings compared fairly” trust signals.</li>
+  <li>Dashboard preview with system status, platform performance bars, and verified identities.</li>
+  <li>Platform strip for Codeforces, LeetCode, CodeChef, AtCoder, and GeeksforGeeks.</li>
+  <li>Reduced-motion support for the visual effects.</li>
+  <li>Automatic email-verification success notification.</li>
+</ul>
+<h2>Three-step onboarding</h2>
+<table>
+<tr><th>Step</th><th>What the user can do</th></tr>
+<tr><td>01 · Build identity</td><td>Create a CodeAtlas profile and choose how to represent a coding journey.</td></tr>
+<tr><td>02 · Link platforms</td><td>Connect public coding handles and verify ownership.</td></tr>
+<tr><td>03 · Read signals</td><td>Explore unified statistics, fair comparisons, and practice priorities.</td></tr>
+</table>
+<h2>Twelve public feature modules</h2>
+<div class="grid">
+  <div class="card">Unified command center · 5 platforms, 1 profile</div>
+  <div class="card green">Performance analytics · solved, contests, submissions, trends</div>
+  <div class="card violet">Multi-platform rating graphs</div>
+  <div class="card">Topic intelligence and coverage</div>
+  <div class="card amber">Easy / Medium / Hard breakdown</div>
+  <div class="card green">Contest radar and bookmarks</div>
+  <div class="card violet">Developer comparison</div>
+  <div class="card">Activity heatmap and streaks</div>
+  <div class="card green">Goals and milestones</div>
+  <div class="card amber">Practice recommendations</div>
+  <div class="card">Public study lists</div>
+  <div class="card green">Verified accounts and profile updates</div>
+</div>
+</section>
+
+<section class="page">
+<h1>3. Authentication and account security</h1>
+<h2>Email and session authentication</h2>
+<ul>
+  <li>Registration and login with email/password validation.</li>
+  <li>Lowercase email normalization for login flows.</li>
+  <li>Remember-me control.</li>
+  <li>Email verification required; a resend-verification action is available from login.</li>
+  <li>Forgot-password request and token-based reset flow.</li>
+  <li>Change password while authenticated.</li>
+  <li>Authenticated “me” endpoint and logout endpoint.</li>
+  <li>HttpOnly cookie-aware frontend and CORS credential support.</li>
+  <li>JWT middleware protects accounts, analytics, comparisons, notifications, feedback, and community routes where configured.</li>
+</ul>
+<h2>Password and account lifecycle</h2>
+<table>
+<tr><th>Capability</th><th>User-facing behavior</th></tr>
+<tr><td>Delete account</td><td>Confirmation-controlled account deletion, including related user data cleanup.</td></tr>
+<tr><td>Logout</td><td>Clears the session and redirects to the landing experience.</td></tr>
+<tr><td>Reset password</td><td>Accepts a reset token and validates confirmation passwords.</td></tr>
+<tr><td>Change password</td><td>Requires current password and new-password confirmation.</td></tr>
+<tr><td>Protected navigation</td><td>Unauthenticated users are redirected away from private pages.</td></tr>
+</table>
+<div class="callout"><strong>Security headers:</strong> the backend sets <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, and a strict-origin referrer policy. JSON request bodies are limited to 10 KB.</div>
+</section>
+
+<section class="page">
+<h1>4. Unified dashboard</h1>
+<p>The protected dashboard is the main command center and supports platform filtering plus 10 major workspace sections.</p>
+<h2>Top-level controls</h2>
+<ul>
+  <li>Select “All platforms” or a supported platform for workspace data.</li>
+  <li>Refresh platform accounts and sync profiles individually.</li>
+  <li>View connected-account count, verified-account count, and platform availability.</li>
+  <li>Navigate between Overview, Activity, Contest IQ, Topic Intel, Topic Distribution, Recommendations, Difficulty, Goals, Rating Graphs, and Public Lists.</li>
+</ul>
+<h2>Dashboard workspace sections</h2>
+<table>
+<tr><th>Section</th><th>Available working behavior</th></tr>
+<tr><td>Overview</td><td>Problems solved, contests participated, current rating, verified profile count, and problems-by-platform chart.</td></tr>
+<tr><td>Activity</td><td>Submission calendar, UTC-day grouping, streak calculation, and history refresh.</td></tr>
+<tr><td>Contest IQ</td><td>Contest history and platform contest intelligence.</td></tr>
+<tr><td>Topic Intel</td><td>Tagged topic solve totals and topic recommendations, with platform-specific availability.</td></tr>
+<tr><td>Topic Distribution</td><td>Problem breakdown by topic.</td></tr>
+<tr><td>Recommendations</td><td>Practice areas derived from available topic coverage.</td></tr>
+<tr><td>Difficulty</td><td>Easy, Medium, and Hard solve totals where the platform exposes them.</td></tr>
+<tr><td>Goals</td><td>Create and delete LeetCode milestones and targets.</td></tr>
+<tr><td>Rating Graphs</td><td>Separate platform rating histories, metrics, and curves.</td></tr>
+<tr><td>Public Lists</td><td>Create lists, add items, toggle completed items, and delete lists.</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>5. Platform account management</h1>
+<h2>Connect accounts</h2>
+<ol>
+  <li>Select a platform.</li>
+  <li>Enter a username or handle (2–100 characters).</li>
+  <li>Connect the account.</li>
+  <li>Receive pending-verification status initially.</li>
+  <li>Start ownership verification.</li>
+  <li>Check verification after completing the platform-specific instruction.</li>
+</ol>
+<h2>Account card actions</h2>
+<ul>
+  <li>Sync one account on demand.</li>
+  <li>Refresh all accounts together.</li>
+  <li>Start and re-check platform verification.</li>
+  <li>Remove or delete an account.</li>
+  <li>Open public profile links where platform URLs are available.</li>
+  <li>Display verified or pending status.</li>
+</ul>
+<h2>Supported platform data</h2>
+<table>
+<tr><th>Platform</th><th>Adapter areas in the codebase</th></tr>
+<tr><td>Codeforces</td><td>Profile fetch, rating history, contest history, normalization, and contest feed.</td></tr>
+<tr><td>LeetCode</td><td>Profile fetch, calendar/activity, contest history, topics, difficulty, goals, and public lists.</td></tr>
+<tr><td>CodeChef</td><td>Profile fetch, rating normalization, and contest feed.</td></tr>
+<tr><td>AtCoder</td><td>Profile fetch, rating normalization, and contest feed.</td></tr>
+<tr><td>GeeksforGeeks</td><td>Profile fetch, solved-count parsing, and contest feed.</td></tr>
+</table>
+<p class="small">Availability may vary according to public platform responses and anti-bot or rate-limit conditions. The UI describes illustrative demo data separately from live data.</p>
+</section>
+
+<section class="page">
+<h1>6. Analytics and ratings</h1>
+<h2>Performance analytics</h2>
+<ul>
+  <li>Combined reported solved-problem totals.</li>
+  <li>Combined or platform-specific contest participation totals.</li>
+  <li>Current rating for the selected account/platform.</li>
+  <li>Verified profile count.</li>
+  <li>Problems-by-platform bar chart.</li>
+  <li>Warnings when selected platform data cannot be loaded.</li>
+</ul>
+<h2>Rating graphs</h2>
+<ul>
+  <li>Independent account selection when a platform has multiple profiles.</li>
+  <li>Rating history curves by platform.</li>
+  <li>Current, maximum, and historical values where available.</li>
+  <li>Platform scales are not merged as if they were equivalent.</li>
+  <li>Platform comparison is explicitly labeled as matching-platform or cross-scale data.</li>
+</ul>
+<h2>Activity calendar</h2>
+<ul>
+  <li>Submission activity grouped by UTC day.</li>
+  <li>Active streak calculated with “yesterday counts if today is empty” behavior.</li>
+  <li>Combined counts across supported platform calendars.</li>
+  <li>Fresh sync replaces stale account calendar values.</li>
+</ul>
+<div class="callout"><strong>Fair comparison rule:</strong> mixed platform totals can be combined for broad volume metrics, but ratings are compared only within the same platform scale.</div>
+</section>
+
+<section class="page">
+<h1>7. Topic and practice intelligence</h1>
+<h2>Topic coverage</h2>
+<ul>
+  <li>Tagged LeetCode solves organized by topic.</li>
+  <li>Topics sorted and ranked for workspace viewing.</li>
+  <li>Links to the matching LeetCode topic page.</li>
+  <li>Topic distribution and solved counts.</li>
+  <li>Unavailable-data state when a profile has no topic-tagged solve information.</li>
+</ul>
+<h2>Difficulty breakdown</h2>
+<ul>
+  <li>Easy problem count.</li>
+  <li>Medium problem count.</li>
+  <li>Hard problem count.</li>
+  <li>Visual progress representation where source data exists.</li>
+</ul>
+<h2>Practice recommendations</h2>
+<ul>
+  <li>Uses available topic coverage to identify less-covered areas.</li>
+  <li>Returns a clear empty state if recommendations cannot be based on profile data.</li>
+  <li>Opens to platform topic pages instead of pretending to contain full problem solutions.</li>
+</ul>
+</section>
+
+<section class="page">
+<h1>8. Goals and study lists</h1>
+<h2>LeetCode goals</h2>
+<ul>
+  <li>Create a goal for a selected account.</li>
+  <li>Set a target title and target value.</li>
+  <li>View goal progress and target details.</li>
+  <li>Delete completed or unwanted goals.</li>
+</ul>
+<h2>Public study lists</h2>
+<ul>
+  <li>Create a named study list.</li>
+  <li>Add a problem title and optional problem URL.</li>
+  <li>Track item completion state.</li>
+  <li>Toggle an item as completed or not completed.</li>
+  <li>Delete the complete list when no longer needed.</li>
+  <li>Lists are scoped to the selected account and can be revisited from the dashboard.</li>
+</ul>
+<h2>Related API behavior</h2>
+<table>
+<tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+<tr><td>GET</td><td class="route">/api/analytics/leetcode-goals/:accountId</td><td>Load goals.</td></tr>
+<tr><td>POST</td><td class="route">/api/analytics/leetcode-goals/:accountId</td><td>Create goal.</td></tr>
+<tr><td>DELETE</td><td class="route">/api/analytics/leetcode-goals/:goalId</td><td>Delete goal.</td></tr>
+<tr><td>GET</td><td class="route">/api/analytics/study-lists/:accountId</td><td>Load lists.</td></tr>
+<tr><td>POST</td><td class="route">/api/analytics/study-lists/:accountId</td><td>Create list.</td></tr>
+<tr><td>POST</td><td class="route">/api/analytics/study-lists/:listId/items</td><td>Add item.</td></tr>
+<tr><td>PATCH</td><td class="route">/api/analytics/study-lists/:listId/items/:itemId</td><td>Toggle item.</td></tr>
+<tr><td>DELETE</td><td class="route">/api/analytics/study-lists/:listId</td><td>Delete list.</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>9. Contest center</h1>
+<h2>Contest discovery</h2>
+<ul>
+  <li>Refresh live and upcoming feeds.</li>
+  <li>Search by contest name.</li>
+  <li>Filter by platform.</li>
+  <li>Filter by All, Upcoming, Live, Finished, or Bookmarked.</li>
+  <li>View total contests, live contests, and upcoming contests.</li>
+  <li>Save and remove bookmarks.</li>
+  <li>Open platform contest links when a source URL exists.</li>
+  <li>View platform feed status: live, cached, unavailable, demo, or waiting.</li>
+</ul>
+<h2>Countdown and status cards</h2>
+<ul>
+  <li>Live/upcoming/finished status derived from contest timestamps.</li>
+  <li>Countdown text for upcoming contests.</li>
+  <li>Cached data warning when a successful refresh is no longer available.</li>
+  <li>Demo-mode warning for sample contests.</li>
+</ul>
+<h2>Saved contest and participation behavior</h2>
+<table>
+<tr><th>Endpoint</th><th>Behavior</th></tr>
+<tr><td class="route">GET /api/contests/live</td><td>Fetch live feed data.</td></tr>
+<tr><td class="route">GET /api/contests/</td><td>Load saved contest information.</td></tr>
+<tr><td class="route">GET /api/contests/my/participation</td><td>Load the authenticated user's contest participation.</td></tr>
+<tr><td class="route">POST /api/contests/:id/participation</td><td>Update participation for a contest.</td></tr>
+<tr><td class="route">GET /api/contests/:id</td><td>Load a specific contest.</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>10. Developer comparisons</h1>
+<h2>Compare CodeAtlas users</h2>
+<ul>
+  <li>Enter two CodeAtlas usernames.</li>
+  <li>Load both public/visible profiles.</li>
+  <li>Compare mixed totals from verified accounts.</li>
+  <li>Compare matching platforms independently.</li>
+  <li>Show topic-comparison data where available.</li>
+  <li>Support “only one user connected” and “neither user connected” states.</li>
+</ul>
+<h2>Compare platform profiles</h2>
+<ul>
+  <li>Choose one of the five platforms.</li>
+  <li>Enter two profile IDs.</li>
+  <li>Look up both IDs on the same platform.</li>
+  <li>Cross-platform rating comparisons are intentionally unsupported.</li>
+  <li>Show profile metrics and topic totals according to adapter output.</li>
+</ul>
+<h2>Comparison safeguards</h2>
+<table>
+<tr><th>Rule</th><th>Reason</th></tr>
+<tr><td>Verified accounts first</td><td>Only owned, verified accounts are used for CodeAtlas-user comparison totals.</td></tr>
+<tr><td>Same-platform profile lookup</td><td>A platform profile cannot be treated as comparable to a profile on a different scale.</td></tr>
+<tr><td>Cross-platform ratings excluded</td><td>Rating values have platform-specific meanings and ranges.</td></tr>
+<tr><td>Mixed totals clearly labeled</td><td>Combined volume statistics are different from platform rating values.</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>11. Community and public profiles</h1>
+<h2>Community section</h2>
+<ul>
+  <li>Find and search CodeAtlas users by name or username.</li>
+  <li>View following and follower lists.</li>
+  <li>Follow or unfollow a user.</li>
+  <li>Paginate connection lists beyond 30 users.</li>
+  <li>Use demo-mode guidance to sign in before community actions.</li>
+</ul>
+<h2>User profile page</h2>
+<ul>
+  <li>View name, username, and public profile details.</li>
+  <li>Follow or unfollow from the profile when not viewing your own account.</li>
+  <li>Edit name and a 500-character “About me” description.</li>
+  <li>View connected coding profiles.</li>
+  <li>Navigate to Followers and Following views.</li>
+  <li>Logout while in session.</li>
+  <li>Delete the account using an explicit confirmation flow.</li>
+</ul>
+<h2>Profile API</h2>
+<table>
+<tr><th>Capability</th><th>Endpoint pattern</th></tr>
+<tr><td>My profile</td><td class="route">GET /api/users/me</td></tr>
+<tr><td>Update profile</td><td class="route">PATCH /api/users/me/profile</td></tr>
+<tr><td>Search users</td><td class="route">GET /api/users/search</td></tr>
+<tr><td>Following/followers</td><td class="route">GET /api/users/following, /followers</td></tr>
+<tr><td>Public profile</td><td class="route">GET /api/users/:username</td></tr>
+<tr><td>Follow</td><td class="route">POST /api/users/:id/follow</td></tr>
+<tr><td>Unfollow</td><td class="route">DELETE /api/users/:id/unfollow</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>12. Notifications and feedback</h1>
+<h2>Notification bell</h2>
+<ul>
+  <li>Unread-count indicator.</li>
+  <li>Notification inbox.</li>
+  <li>Refresh notifications.</li>
+  <li>Mark one notification as read.</li>
+  <li>Mark all notifications as read.</li>
+  <li>Delete individual notifications.</li>
+  <li>Close and reopen the inbox.</li>
+</ul>
+<h2>Feedback page</h2>
+<ul>
+  <li>Submit or update a 1–5 star CodeAtlas review.</li>
+  <li>Write a review between 1 and 1000 characters.</li>
+  <li>Report an issue with title, affected area, and 10–3000 character details.</li>
+  <li>Refresh and view your submitted issue reports.</li>
+  <li>Display issue status and admin responses when present.</li>
+</ul>
+<h2>Notification and feedback API</h2>
+<table>
+<tr><th>Area</th><th>Operations</th></tr>
+<tr><td>Notifications</td><td>Unread count · list · mark one read · mark all read · delete</td></tr>
+<tr><td>Reviews</td><td>Create or update one review · load mine</td></tr>
+<tr><td>Issues</td><td>Create report · list mine</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h1>13. Administration</h1>
+<p>The admin dashboard is protected by the admin-only middleware and exposes operational metrics and moderation controls.</p>
+<h2>Overview metrics</h2>
+<ul>
+  <li>Total registered users.</li>
+  <li>Verified users.</li>
+  <li>Unverified users.</li>
+  <li>Average user rating.</li>
+  <li>Total issue reports.</li>
+  <li>Pending issue reports.</li>
+</ul>
+<h2>Admin sections</h2>
+<table>
+<tr><th>Section</th><th>Available control</th></tr>
+<tr><td>CodeAtlas members</td><td>Browse verified and unverified users, paginate, and delete a selected user.</td></tr>
+<tr><td>User ratings and reviews</td><td>Review submitted 1–5 star ratings and review text.</td></tr>
+<tr><td>Platform issue reports</td><td>Read issue details and update status with an optional response to the user.</td></tr>
+</table>
+<h2>Issue statuses</h2>
+<div class="grid">
+  <div class="card">Open · waiting for admin review</div>
+  <div class="card green">Resolved · response or fix complete</div>
+  <div class="card amber">In progress · currently being handled</div>
+  <div class="card violet">Closed · no further action active</div>
+</div>
+</section>
+
+<section class="page">
+<h1>14. API inventory</h1>
+<table>
+<tr><th>Prefix</th><th>Area</th><th>Main operations</th></tr>
+<tr><td class="route">/api/health</td><td>Health</td><td>API status and MongoDB connection state.</td></tr>
+<tr><td class="route">/api/auth</td><td>Authentication</td><td>Register · verify · resend · forgot · reset · change · login · logout · me · delete.</td></tr>
+<tr><td class="route">/api/platforms</td><td>Platforms</td><td>List platforms · fetch profile.</td></tr>
+<tr><td class="route">/api/accounts</td><td>Accounts</td><td>Get · add · update · delete · start/check verification.</td></tr>
+<tr><td class="route">/api/analytics</td><td>Analytics</td><td>Overview · histories · goals · study lists.</td></tr>
+<tr><td class="route">/api/sync</td><td>Synchronization</td><td>Sync account · sync status.</td></tr>
+<tr><td class="route">/api/compare</td><td>Comparisons</td><td>Compare users · compare platform profiles.</td></tr>
+<tr><td class="route">/api/contests</td><td>Contests</td><td>Live · saved · detail · participation.</td></tr>
+<tr><td class="route">/api/notifications</td><td>Notifications</td><td>Inbox · unread count · read · delete.</td></tr>
+<tr><td class="route">/api/feedback</td><td>Feedback</td><td>Reviews · issues · mine endpoints.</td></tr>
+<tr><td class="route">/api/admin</td><td>Admin</td><td>Overview · delete users · reviews · issue queue/update.</td></tr>
+<tr><td class="route">/api/users</td><td>Community</td><td>Profiles · search · follows · connections.</td></tr>
+</table>
+<h2>Cross-cutting backend behavior</h2>
+<ul>
+  <li>CORS restricted to the configured frontend URL, credentials enabled.</li>
+  <li>JSON and URL-encoded request parsing.</li>
+  <li>Cookie parser and Morgan HTTP logging.</li>
+  <li>Central 404 and error-response handling.</li>
+  <li>MongoDB connection status surfaced by health endpoint.</li>
+  <li>Notification scheduler for account and contest update jobs.</li>
+</ul>
+</section>
+
+<section class="page">
+<h1>15. Data models and integrations</h1>
+<h2>Core MongoDB models</h2>
+<div class="grid">
+  <div class="card"><h3>User</h3><p>Identity, credentials, verification, profile fields, role, and account relationships.</p></div>
+  <div class="card green"><h3>PlatformAccount</h3><p>Platform, handle, verification state, and synced profile statistics.</p></div>
+  <div class="card violet"><h3>RatingHistory</h3><p>Platform-specific historical rating records.</p></div>
+  <div class="card"><h3>StatsSnapshot</h3><p>Point-in-time statistics for a platform account.</p></div>
+  <div class="card amber"><h3>Contest / Participation</h3><p>Contest details and user participation state.</p></div>
+  <div class="card green"><h3>Follow</h3><p>Community follow relationships.</p></div>
+  <div class="card"><h3>Notification</h3><p>Unread, read, delete, and user targeting state.</p></div>
+  <div class="card violet"><h3>LeetCodeGoal / StudyList</h3><p>Milestones and problem collections.</p></div>
+  <div class="card amber"><h3>Review / Issue</h3><p>User feedback and support reports.</p></div>
+</div>
+<h2>External platform integrations</h2>
+<ul>
+  <li>Platform fetch adapters for profile and normalized statistics.</li>
+  <li>Contest adapters for platform-specific schedules and feeds.</li>
+  <li>Normalization and comparison services.</li>
+  <li>Sync service for refreshing one account or profile state.</li>
+  <li>Email service for verification and password-reset messages.</li>
+  <li>Verification service for platform account ownership flows.</li>
+</ul>
+</section>
+
+<section class="page">
+<h1>16. Validation and operating notes</h1>
+<h2>Validation performed</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Frontend production build</td><td><span class="status">PASS</span> · Vite transformed 2,518 modules and created the production bundle.</td></tr>
+<tr><td>Backend activity-calendar tests</td><td><span class="status">PASS</span> · 3 focused tests passed.</td></tr>
+<tr><td>Backend GeeksforGeeks adapter tests</td><td><span class="status">PASS</span> · 3 focused tests passed.</td></tr>
+<tr><td>Frontend activity-calendar tests</td><td><span class="status">PASS</span> · 3 focused tests passed.</td></tr>
+</table>
+<h2>Build notice</h2>
+<p>The frontend build reports one non-failing bundle-size warning: the main JavaScript chunk is larger than 500 KB. This is a performance warning, not a build failure.</p>
+<h2>Important operating limitations</h2>
+<ul>
+  <li>Live platform values depend on each external platform’s public API or page structure.</li>
+  <li>Some statistics are unavailable when the platform exposes no public field for them.</li>
+  <li>The application includes demo mode for when a live backend or platform data is unavailable.</li>
+  <li>Contest feeds may use cached data after a failed refresh.</li>
+  <li>Cross-platform ratings must not be interpreted as directly comparable scores.</li>
+  <li>SMTP configuration is required for real verification/reset emails.</li>
+  <li>MongoDB configuration is required for persistent accounts, analytics, contests, and community data.</li>
+</ul>
+<h2>Complete feature status</h2>
+<p><span class="badge">Implemented in source</span><span class="badge">Protected routes</span><span class="badge">Five adapters</span><span class="badge">Email auth</span><span class="badge">Community</span><span class="badge">Admin</span><span class="badge">Contest center</span><span class="badge">Analytics</span></p>
+<div class="footer-note">End of guide · Source-based documentation; external live availability should be confirmed at runtime.</div>
+</section>
+</body>
+</html>

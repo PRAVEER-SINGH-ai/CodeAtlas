@@ -24,12 +24,37 @@ function normalizeProfile(raw, expectedPlatform, expectedHandle) {
     }
 
     const stats = raw.stats;
+    const submissionStatsAvailable = stats.submissionStatsAvailable === true ||
+        (stats.submissionStatsAvailable == null &&
+            ["codeforces", "leetcode"].includes(expectedPlatform));
 
     const numberOrNull = value => {
-        if (value === null || value === undefined) return null;
+        if (value === null || value === undefined || value === "") return null;
         const number = Number(value);
         return Number.isFinite(number) ? number : null;
     };
+    const totalSubmissions = numberOrNull(stats.totalSubmissions);
+    const acceptedSubmissions = numberOrNull(stats.acceptedSubmissions);
+    const accuracy = numberOrNull(stats.accuracy) ??
+        (submissionStatsAvailable &&
+            totalSubmissions > 0 &&
+            acceptedSubmissions !== null &&
+            acceptedSubmissions <= totalSubmissions
+            ? acceptedSubmissions / totalSubmissions * 100
+            : null);
+    const difficultyStatsAvailable = [
+        stats.easyProblemsSolved,
+        stats.mediumProblemsSolved,
+        stats.hardProblemsSolved
+    ].every(value =>
+        value !== null &&
+        value !== undefined &&
+        value !== "" &&
+        Number.isFinite(Number(value))
+    );
+    const activityCalendar = stats.activityCalendar && typeof stats.activityCalendar === "object"
+        ? stats.activityCalendar
+        : null;
 
     const nonNegative = (value, field) => {
         const number = numberOrNull(value);
@@ -54,7 +79,29 @@ function normalizeProfile(raw, expectedPlatform, expectedHandle) {
         },
 
         stats: {
+            availableMetrics: [
+                ...(numberOrNull(stats.problemsSolved) !== null ? ["problemsSolved"] : []),
+                ...(numberOrNull(stats.rating) !== null && numberOrNull(stats.rating) >= 0 ? ["rating"] : []),
+                ...(numberOrNull(stats.maxRating) !== null && numberOrNull(stats.maxRating) >= 0 ? ["peakRating"] : []),
+                ...(numberOrNull(stats.contestsParticipated) !== null &&
+                    numberOrNull(stats.contestsParticipated) >= 0 ? ["contestsParticipated"] : []),
+                ...(
+                    accuracy !== null ? ["accuracy"] : []
+                ),
+                ...(difficultyStatsAvailable
+                    ? ["easyProblemsSolved", "mediumProblemsSolved", "hardProblemsSolved"]
+                    : []),
+                ...(numberOrNull(stats.globalRank) !== null && numberOrNull(stats.globalRank) >= 1 ? ["globalRank"] : []),
+                ...(numberOrNull(stats.countryRank) !== null && numberOrNull(stats.countryRank) >= 1 ? ["countryRank"] : []),
+                ...(numberOrNull(activityCalendar && activityCalendar.streak) !== null ? ["streak"] : []),
+                ...(numberOrNull(activityCalendar && activityCalendar.totalActiveDays) !== null
+                    ? ["totalActiveDays"]
+                    : [])
+            ],
             rating: numberOrNull(stats.rating),
+            globalRank: numberOrNull(stats.globalRank),
+            countryRank: numberOrNull(stats.countryRank),
+            accuracy,
             maxRating: numberOrNull(stats.maxRating),
             rank: stats.rank || null,
             maxRank: stats.maxRank || null,
@@ -65,19 +112,21 @@ function normalizeProfile(raw, expectedPlatform, expectedHandle) {
             ),
 
             easyProblemsSolved: nonNegative(
-                stats.easyProblemsSolved ?? 0,
+                stats.easyProblemsSolved,
                 "easyProblemsSolved"
             ),
 
             mediumProblemsSolved: nonNegative(
-                stats.mediumProblemsSolved ?? 0,
+                stats.mediumProblemsSolved,
                 "mediumProblemsSolved"
             ),
 
             hardProblemsSolved: nonNegative(
-                stats.hardProblemsSolved ?? 0,
+                stats.hardProblemsSolved,
                 "hardProblemsSolved"
             ),
+            submissionStatsAvailable,
+            difficultyStatsAvailable,
 
             topicStats: Array.isArray(stats.topicStats)
                 ? stats.topicStats
@@ -91,20 +140,35 @@ function normalizeProfile(raw, expectedPlatform, expectedHandle) {
                             : "unknown"
                     }))
                 : [],
+            activityCalendar: activityCalendar
+                ? {
+                    streak: nonNegative(stats.activityCalendar.streak ?? 0, "activityCalendar streak") || 0,
+                    totalActiveDays: nonNegative(
+                        stats.activityCalendar.totalActiveDays ?? 0,
+                        "activityCalendar totalActiveDays"
+                    ) || 0,
+                    days: Array.isArray(stats.activityCalendar.days)
+                        ? stats.activityCalendar.days
+                            .filter(item => item && typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
+                            .map(item => ({
+                                date: item.date,
+                                count: nonNegative(item.count ?? 0, "activityCalendar day count") || 0
+                            }))
+                        : []
+                }
+                : null,
             contestsParticipated: nonNegative(
                 stats.contestsParticipated ?? 0,
                 "contestsParticipated"
             ),
 
-            totalSubmissions: nonNegative(
-                stats.totalSubmissions ?? 0,
-                "totalSubmissions"
-            ),
+            totalSubmissions: submissionStatsAvailable
+                ? nonNegative(stats.totalSubmissions, "totalSubmissions")
+                : null,
 
-            acceptedSubmissions: nonNegative(
-                stats.acceptedSubmissions ?? 0,
-                "acceptedSubmissions"
-            )
+            acceptedSubmissions: submissionStatsAvailable
+                ? nonNegative(stats.acceptedSubmissions, "acceptedSubmissions")
+                : null
         },
 
         ratingHistory: [],
@@ -117,7 +181,9 @@ function normalizeProfile(raw, expectedPlatform, expectedHandle) {
         throw new Error("Invalid rating");
     }
 
-    if (profile.stats.acceptedSubmissions > profile.stats.totalSubmissions) {
+    if (profile.stats.acceptedSubmissions !== null &&
+        profile.stats.totalSubmissions !== null &&
+        profile.stats.acceptedSubmissions > profile.stats.totalSubmissions) {
         throw new Error("Accepted submissions cannot exceed total submissions");
     }
 

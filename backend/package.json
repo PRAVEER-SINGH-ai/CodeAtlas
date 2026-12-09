@@ -5,7 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "user:set-role": "node scripts/set-user-role.js"
   },
   "dependencies": {
     "cookie-parser": "1.4.7",

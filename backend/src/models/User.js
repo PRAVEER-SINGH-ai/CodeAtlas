@@ -1,4 +1,4 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema({
     name: {
@@ -18,6 +18,12 @@ const userSchema = new mongoose.Schema({
         maxlength: 25,
         match: /^[a-z0-9_]{3,25}$/
     },
+    about: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 500
+    },
     email: {
         type: String,
         required: true,
@@ -26,6 +32,11 @@ const userSchema = new mongoose.Schema({
         lowercase: true,
         maxlength: 254,
         match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    },
+    role: {
+        type: String,
+        enum: ["user", "admin"],
+        default: "user"
     },
     password: {
         type: String,
@@ -42,6 +53,16 @@ const userSchema = new mongoose.Schema({
         select: false
     },
     emailVerificationExpiresAt: {
+        type: Date,
+        default: null,
+        select: false
+    },
+    passwordResetTokenHash: {
+        type: String,
+        default: null,
+        select: false
+    },
+    passwordResetExpiresAt: {
         type: Date,
         default: null,
         select: false

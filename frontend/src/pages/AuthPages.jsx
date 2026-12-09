@@ -1,4 +1,4 @@
-﻿
+
 import { useState, useEffect, useRef} from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -19,7 +19,9 @@ import {
 
 import InteractiveSurface from "../components/InteractiveSurface";
 import { useAuth } from "../context/AuthContext";
-import api from "../lib/api";
+import api, { getApiError } from "../lib/api";
+
+const PENDING_VERIFICATION_KEY = "codeatlas_pending_verification_email";
 
 // SHARED AUTH LAYOUT
 function AuthLayout({
@@ -172,6 +174,7 @@ function PasswordField({
   value,
   onChange,
   placeholder = "Enter your password",
+  autoComplete = "new-password",
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -190,7 +193,7 @@ function PasswordField({
           placeholder={placeholder}
           required
           minLength={8}
-          autoComplete="new-password"
+          autoComplete={autoComplete}
         />
 
         <button
@@ -207,13 +210,14 @@ function PasswordField({
 }
 
 // SUBMIT BUTTON
-function AuthButton({ children }) {
+function AuthButton({ children, disabled = false }) {
   return (
     <InteractiveSurface
       as="button"
       intensity="small"
       type="submit"
-      className="auth-submit"
+      disabled={disabled}
+      className="auth-submit disabled:opacity-60"
     >
       {children}
     </InteractiveSurface>
@@ -236,19 +240,25 @@ function Message({ children, success = false }) {
 export function LoginPage() {
   const navigate = useNavigate();
   const { login, loading, startDemo, resendVerification } = useAuth();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() =>
+    new URLSearchParams(window.location.search).get("email") || ""
+  );
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
-  const [needsVerification, setNeedsVerification] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(() =>
+    new URLSearchParams(window.location.search).get("verify") === "1"
+  );
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
+  const [resendError, setResendError] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
     setNeedsVerification(false);
     setResendMessage("");
+    setResendError(false);
 
     if (!email.trim() || !password) {
       setError("Please enter your email and password.");
@@ -261,6 +271,7 @@ export function LoginPage() {
     });
 
     if (result.success) {
+      localStorage.removeItem(PENDING_VERIFICATION_KEY);
       navigate("/dashboard", { replace: true });
     } else {
       setError(result.message);
@@ -282,8 +293,10 @@ export function LoginPage() {
     try {
       const result = await resendVerification(email.trim().toLowerCase());
       setResendMessage(result.message);
+      setResendError(!result.success);
     } catch {
       setResendMessage("Could not resend the email. Please try again.");
+      setResendError(true);
     } finally {
       setResending(false);
     }
@@ -340,27 +353,30 @@ export function LoginPage() {
 
         <Message>{error}</Message>
 
-        {needsVerification && (
-          <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 space-y-3">
-            <p className="text-sm font-semibold text-slate-700">
-              Your email is not verified yet.
-            </p>
-            <button
-              type="button"
-              disabled={resending || !email.trim()}
-              onClick={handleResendVerification}
-              className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
-            >
-              {resending ? "Sending..." : "Resend verification email"}
-            </button>
-            {resendMessage && (
-              <p className="text-xs leading-5 text-slate-600">{resendMessage}</p>
-            )}
-          </div>
-        )}
+        <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
+          <p className="text-sm font-semibold text-slate-700">
+            {needsVerification
+              ? "Your email is not verified yet."
+              : "Need to verify your email?"}
+          </p>
+          <p className="text-xs leading-5 text-slate-600">
+            Enter your email above and we’ll send a fresh verification link if your account is still pending.
+          </p>
+          <button
+            type="button"
+            disabled={resending || loading || !email.trim()}
+            onClick={handleResendVerification}
+            className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
+          >
+            {resending ? "Sending..." : "Resend verification email"}
+          </button>
+          {resendMessage && (
+            <Message success={!resendError}>{resendMessage}</Message>
+          )}
+        </div>
 
-        <AuthButton>
-          Log in <ArrowRight size={17} />
+        <AuthButton disabled={loading}>
+          {loading ? "Logging in..." : "Log in"} <ArrowRight size={17} />
         </AuthButton>
               <button
           type="button"
@@ -381,7 +397,9 @@ export function LoginPage() {
       <p className="text-center text-sm text-slate-500">
         Don't have an account?{" "}
         <Link
-          to="/register"
+          to={email.trim()
+            ? `/register?email=${encodeURIComponent(email.trim())}`
+            : "/register"}
           className="font-extrabold text-[#249dcc] no-underline hover:underline"
         >
           Create account
@@ -395,18 +413,25 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register, resendVerification, loading } = useAuth();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() =>
+    new URLSearchParams(window.location.search).get("email") || ""
+  );
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [terms, setTerms] = useState(false);
   const [error, setError] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState(() =>
+    localStorage.getItem(PENDING_VERIFICATION_KEY) || ""
+  );
   const [resendMessage, setResendMessage] = useState("");
+  const [resendError, setResendError] = useState(false);
   const [resending, setResending] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setResendMessage("");
+    setResendError(false);
 
     if (password.length < 8) {
       setError("Password must contain at least 8 characters.");
@@ -438,7 +463,9 @@ export function RegisterPage() {
     });
 
     if (result.success && result.requiresEmailVerification) {
-      setPendingEmail(email.trim().toLowerCase());
+      const normalizedEmail = email.trim().toLowerCase();
+      localStorage.setItem(PENDING_VERIFICATION_KEY, normalizedEmail);
+      setPendingEmail(normalizedEmail);
     } else if (!result.success) {
       setError(result.message);
     } else {
@@ -449,10 +476,22 @@ export function RegisterPage() {
   async function handleResend() {
     setResending(true);
     setResendMessage("");
+    setResendError(false);
 
-    const result = await resendVerification(pendingEmail);
-    setResendMessage(result.message);
-    setResending(false);
+    try {
+      const result = await resendVerification(pendingEmail);
+      setResendMessage(result.message);
+      setResendError(!result.success);
+    } finally {
+      setResending(false);
+    }
+  }
+
+  function useDifferentEmail() {
+    localStorage.removeItem(PENDING_VERIFICATION_KEY);
+    setPendingEmail("");
+    setResendMessage("");
+    setResendError(false);
   }
 
   if (pendingEmail) {
@@ -474,7 +513,7 @@ export function RegisterPage() {
           <p className="text-xs leading-6 text-slate-500">
             The link expires in 15 minutes. Check your spam folder if it doesn't arrive.
           </p>
-          <Message success>{resendMessage}</Message>
+          <Message success={!resendError}>{resendMessage}</Message>
           <button
             type="button"
             disabled={resending}
@@ -484,11 +523,18 @@ export function RegisterPage() {
             {resending ? "Sending..." : "Resend verification email"}
           </button>
           <Link
-            to="/login"
+            to={`/login?email=${encodeURIComponent(pendingEmail)}&verify=1`}
             className="block text-sm font-bold text-[#249dcc] no-underline"
           >
-            Back to login
+            Continue to login
           </Link>
+          <button
+            type="button"
+            onClick={useDifferentEmail}
+            className="text-xs font-semibold text-slate-500 underline underline-offset-2"
+          >
+            Use a different email address
+          </button>
         </div>
       </AuthLayout>
     );
@@ -562,7 +608,7 @@ export function RegisterPage() {
 
         <Message>{error}</Message>
 
-        <AuthButton>
+        <AuthButton disabled={loading}>
           {loading ? "Creating account..." : "Create account"} <ArrowRight size={17} />
         </AuthButton>
       </form>
@@ -586,26 +632,33 @@ export function RegisterPage() {
 // FORGOT PASSWORD PAGE
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setMessage("");
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
+    if (!email.trim()) {
+      setError("Please enter your email address.");
       return;
     }
 
-    const result = await login({
-      email: email.trim().toLowerCase(),
-      password
-    });
-
-    if (result.success) {
-      navigate("/dashboard", { replace: true });
-    } else {
-      setError(result.message);
+    setSubmitting(true);
+    try {
+      const response = await api.post("/auth/forgot-password", {
+        email: email.trim().toLowerCase()
+      });
+      setMessage(
+        response.data?.message ||
+        "If an account exists for this email, a password reset link has been sent."
+      );
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -634,10 +687,11 @@ export function ForgotPasswordPage() {
           </div>
         </div>
 
+        <Message>{error}</Message>
         <Message success>{message}</Message>
 
-        <AuthButton>
-          Send recovery link <ArrowRight size={17} />
+        <AuthButton disabled={submitting}>
+          {submitting ? "Sending..." : "Send recovery link"} <ArrowRight size={17} />
         </AuthButton>
 
         <Link
@@ -654,29 +708,53 @@ export function ForgotPasswordPage() {
 // RESET PASSWORD PAGE
 export function ResetPasswordPage() {
   const { token } = useParams();
+  const navigate = useNavigate();
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setMessage("");
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
+    if (!token) {
+      setError("Missing password reset token. Please request a new link.");
       return;
     }
 
-    const result = await login({
-      email: email.trim().toLowerCase(),
-      password
-    });
+    if (password.length < 8 || password.length > 128) {
+      setError("Password must contain 8 to 128 characters.");
+      return;
+    }
 
-    if (result.success) {
-      navigate("/dashboard", { replace: true });
-    } else {
-      setError(result.message);
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await api.post(
+        `/auth/reset-password/${encodeURIComponent(token)}`,
+        { password }
+      );
+      setMessage(
+        response.data?.message ||
+        "Password reset successful. Redirecting to login..."
+      );
+      setPassword("");
+      setConfirmPassword("");
+      setTimeout(() => {
+        navigate("/login", { replace: true });
+      }, 1500);
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -699,10 +777,11 @@ export function ResetPasswordPage() {
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
 
-        <Message>{message}</Message>
+        <Message>{error}</Message>
+        <Message success>{message}</Message>
 
-        <AuthButton>
-          Reset password <ArrowRight size={17} />
+        <AuthButton disabled={submitting}>
+          {submitting ? "Resetting..." : "Reset password"} <ArrowRight size={17} />
         </AuthButton>
 
         <Link
@@ -710,6 +789,95 @@ export function ResetPasswordPage() {
           className="flex items-center justify-center gap-2 text-sm font-bold text-slate-500 no-underline hover:text-[#249dcc]"
         >
           <ArrowLeft size={15} /> Back to login
+        </Link>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function ChangePasswordPage() {
+  const { demoMode } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setError("New password must contain 8 to 128 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+
+    if (demoMode) {
+      setError("Password changes are unavailable in demo mode.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await api.post("/auth/change-password", {
+        currentPassword,
+        newPassword
+      });
+      setMessage(response.data?.message || "Password changed successfully.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthLayout
+      mode="reset"
+      heading="Change your password"
+      description="Confirm your current password before choosing a new one."
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <PasswordField
+          label="Current password"
+          value={currentPassword}
+          onChange={(event) => setCurrentPassword(event.target.value)}
+          placeholder="Enter your current password"
+          autoComplete="current-password"
+        />
+        <PasswordField
+          label="New password"
+          value={newPassword}
+          onChange={(event) => setNewPassword(event.target.value)}
+        />
+        <PasswordField
+          label="Confirm new password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+        />
+
+        <Message>{error}</Message>
+        <Message success>{message}</Message>
+
+        <AuthButton disabled={submitting || demoMode}>
+          {submitting ? "Changing..." : "Change password"} <ArrowRight size={17} />
+        </AuthButton>
+
+        <Link
+          to="/dashboard"
+          className="flex items-center justify-center gap-2 text-sm font-bold text-slate-500 no-underline hover:text-[#249dcc]"
+        >
+          <ArrowLeft size={15} /> Back to dashboard
         </Link>
       </form>
     </AuthLayout>
@@ -724,8 +892,14 @@ export function ResetPasswordPage() {
 // EMAIL VERIFICATION RESULT PAGE
 export function EmailVerificationPage() {
   const navigate = useNavigate();
-  const { completeEmailVerification } = useAuth();
+  const { completeEmailVerification, resendVerification } = useAuth();
   const [status, setStatus] = useState("checking");
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
+  const [resendError, setResendError] = useState(false);
+  const [pendingEmail] = useState(() =>
+    localStorage.getItem(PENDING_VERIFICATION_KEY) || ""
+  );
   const verificationStartedRef = useRef(false);
 
   useEffect(() => {
@@ -751,6 +925,7 @@ export function EmailVerificationPage() {
           throw new Error("The server returned an incomplete login response.");
         }
 
+        localStorage.removeItem(PENDING_VERIFICATION_KEY);
         completeEmailVerification(response.data);
 
         if (active) {
@@ -770,9 +945,20 @@ export function EmailVerificationPage() {
     }
 
     verify();
-
-
   }, [navigate, completeEmailVerification]);
+
+  async function handleResendVerification() {
+    setResending(true);
+    setResendMessage("");
+    setResendError(false);
+    try {
+      const result = await resendVerification(pendingEmail);
+      setResendMessage(result.message);
+      setResendError(!result.success);
+    } finally {
+      setResending(false);
+    }
+  }
 
   return (
     <AuthLayout
@@ -789,12 +975,34 @@ export function EmailVerificationPage() {
             Your account is being activated securely.
           </p>
         ) : (
-          <Link
-            to="/register"
-            className="block text-sm font-bold text-[#249dcc] no-underline"
-          >
-            Back to registration
-          </Link>
+          <div className="space-y-4">
+            {pendingEmail && (
+              <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-left">
+                <p className="text-sm font-semibold text-slate-700">
+                  The link may have expired. Request a fresh verification email.
+                </p>
+                <button
+                  type="button"
+                  disabled={resending}
+                  onClick={handleResendVerification}
+                  className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
+                >
+                  {resending ? "Sending..." : "Resend verification email"}
+                </button>
+                {resendMessage && (
+                  <Message success={!resendError}>{resendMessage}</Message>
+                )}
+              </div>
+            )}
+            <Link
+              to={pendingEmail
+                ? `/login?email=${encodeURIComponent(pendingEmail)}&verify=1`
+                : "/register"}
+              className="block text-sm font-bold text-[#249dcc] no-underline"
+            >
+              {pendingEmail ? "Continue to login" : "Back to registration"}
+            </Link>
+          </div>
         )}
       </div>
     </AuthLayout>

@@ -58,6 +58,10 @@ const statsSnapshotSchema = new mongoose.Schema({
         max: 100,
         default: null
     },
+    availableMetrics: {
+        type: [String],
+        default: undefined
+    },
     capturedAt: {
         type: Date,
         default: Date.now

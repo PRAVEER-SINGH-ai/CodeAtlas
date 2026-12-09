@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { RatingComparisonChart } from "./PlatformRatingComparison";
+import usePlatformRatingHistories from "./usePlatformRatingHistories";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip
 } from "recharts";
 import { TrendingUp, RefreshCw, AlertCircle } from "lucide-react";
-import api from "../lib/api";
 
 const COLORS = {
   codeforces: "#2563EB",
@@ -22,7 +22,7 @@ const LABELS = {
   geeksforgeeks: "GeeksforGeeks"
 };
 
-function RatingCard({ account, demoMode, data }) {
+function RatingCard({ account, data }) {
   const points = data?.points || [];
   const color = COLORS[account.platform] || "#64748B";
   const current = account.currentStats?.rating;
@@ -121,9 +121,7 @@ function RatingCard({ account, demoMode, data }) {
           <p className="mt-2 max-w-sm text-xs leading-5 text-slate-500">
             {data?.error
               ? data.error
-              : account.platform === "leetcode"
-                ? "The contest-history query is now enabled. Restart the backend and sync this LeetCode account again to save its contest ratings."
-                : "Sync this account after its platform adapter supports contest rating history. Historical records will appear here when available."}
+              : "Sync this profile after a contest to save rating history, when supported by the platform."}
           </p>
         </div>
       )}
@@ -132,71 +130,7 @@ function RatingCard({ account, demoMode, data }) {
 }
 
 export default function PlatformRatingGraphs({ accounts, demoMode }) {
-  const [histories, setHistories] = useState({});
-
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      if (!accounts.length) {
-        setHistories({});
-        return;
-      }
-
-      if (demoMode) {
-        const result = {};
-        accounts.forEach(account => {
-          result[account._id] = { points: [] };
-        });
-        if (active) setHistories(result);
-        return;
-      }
-
-      const initial = {};
-      accounts.forEach(account => {
-        initial[account._id] = { points: [], loading: true };
-      });
-      if (active) setHistories(initial);
-
-      const results = await Promise.allSettled(
-        accounts.map(account =>
-          api.get(`/analytics/contest-history/${account._id}`)
-        )
-      );
-
-      if (!active) return;
-
-      const next = {};
-      results.forEach((result, index) => {
-        const account = accounts[index];
-
-        if (result.status !== "fulfilled") {
-          next[account._id] = {
-            points: [],
-            loading: false,
-            error: result.reason?.response?.data?.message || "Could not load rating history."
-          };
-          return;
-        }
-
-        const points = (result.value.data.history || [])
-          .filter(item => item.newRating != null)
-          .map(item => ({
-            date: item.date,
-            rating: Number(item.newRating)
-          }))
-          .filter(item => item.date && Number.isFinite(item.rating))
-          .sort((a, b) => new Date(a.date) - new Date(b.date));
-
-        next[account._id] = { points, loading: false };
-      });
-
-      setHistories(next);
-    }
-
-    load();
-    return () => { active = false; };
-  }, [accounts, demoMode]);
+  const histories = usePlatformRatingHistories(accounts, demoMode);
 
   return (
     <section className="space-y-6">
@@ -208,14 +142,18 @@ export default function PlatformRatingGraphs({ accounts, demoMode }) {
           Rating graphs
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Separate contest-rating progression for every connected platform account.
+          Compare platform rating histories in one graph, with individual profile graphs below.
         </p>
       </div>
 
       {demoMode && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          Demo mode does not contain real contest history.
+          Illustrative rating history only; demo data is not from real contests.
         </div>
+      )}
+
+      {accounts.length > 0 && (
+        <RatingComparisonChart accounts={accounts} histories={histories} />
       )}
 
       {accounts.length ? (
@@ -224,7 +162,6 @@ export default function PlatformRatingGraphs({ accounts, demoMode }) {
             <RatingCard
               key={account._id}
               account={account}
-              demoMode={demoMode}
               data={histories[account._id] || { points: [], loading: true }}
             />
           ))}

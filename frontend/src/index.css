@@ -24,3 +24,65 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+.codeatlas-logo-mark {
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+  animation: codeatlas-float 4s ease-in-out infinite;
+}
+
+.codeatlas-logo-mark svg {
+  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.8));
+}
+
+.codeatlas-logo-orbit {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(52, 211, 153, 0.7);
+  border-left-color: transparent;
+  border-radius: 50%;
+  animation: codeatlas-orbit 3.2s linear infinite;
+}
+
+.codeatlas-logo-orbit::after {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #86efac;
+  box-shadow: 0 0 9px #34d399;
+  content: "";
+}
+
+.codeatlas-wordmark {
+  background: linear-gradient(100deg, #f8fafc 10%, #67e8f9 45%, #86efac 75%, #f8fafc 95%);
+  background-size: 220% auto;
+  background-clip: text;
+  color: transparent;
+  animation: codeatlas-shimmer 5s ease-in-out infinite;
+}
+
+@keyframes codeatlas-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes codeatlas-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes codeatlas-shimmer {
+  0%, 100% { background-position: 0% center; }
+  50% { background-position: 100% center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codeatlas-logo-mark,
+  .codeatlas-logo-orbit,
+  .codeatlas-wordmark {
+    animation: none;
+  }
+}

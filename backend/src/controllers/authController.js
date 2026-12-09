@@ -1,13 +1,16 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 const crypto = require("crypto");
 
 const User = require("../models/User");
 const { hashPassword, comparePassword } = require("../utils/password");
 const { generateAccessToken } = require("../utils/token");
+const { safeUser } = require("../utils/userAccess");
+const deleteUserData = require("../utils/deleteUserData");
 
 const {
     isEmailConfigured,
-    sendVerificationEmail
+    sendVerificationEmail,
+    sendPasswordResetEmail
 } = require("../services/emailService");
 
 function databaseReady(res) {
@@ -160,6 +163,7 @@ exports.register = async (req, res, next) => {
             username: normalizedUsername,
             email: normalizedEmail,
             password: hashedPassword,
+            role: "user",
             isEmailVerified: false,
             emailVerificationTokenHash: verification.hash,
             emailVerificationExpiresAt: verification.expiresAt
@@ -240,12 +244,7 @@ exports.verifyEmail = async (req, res, next) => {
             success: true,
             message: "Email verified successfully. You are now registered and logged in!",
             accessToken,
-            user: {
-                id: user._id,
-                name: user.name,
-                username: user.username,
-                email: user.email
-            }
+            user: safeUser(user)
         });
     } catch (error) {
         next(error);
@@ -363,12 +362,7 @@ exports.login = async (req, res, next) => {
             success: true,
             message: "Login successful",
             accessToken,
-            user: {
-                id: user._id,
-                name: user.name,
-                username: user.username,
-                email: user.email
-            }
+            user: safeUser(user)
         });
     } catch (error) {
         next(error);
@@ -385,8 +379,211 @@ exports.logout = (req, res) => {
 exports.getMe = (req, res) => {
     res.status(200).json({
         success: true,
-        user: req.user
+        user: safeUser(req.user)
     });
+};
+
+exports.deleteMyAccount = async (req, res, next) => {
+    try {
+        const { password } = req.body;
+        if (typeof password !== "string" || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter your password to delete your account."
+            });
+        }
+
+        const user = await User.findById(req.user._id).select("+password");
+        if (!user || !(await comparePassword(password, user.password))) {
+            return res.status(401).json({
+                success: false,
+                message: "The password you entered is incorrect."
+            });
+        }
+
+        await deleteUserData(user._id);
+        return res.status(200).json({
+            success: true,
+            message: "Your CodeAtlas account and associated data have been deleted."
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+exports.forgotPassword = async (req, res, next) => {
+    try {
+        const { email } = req.body || {};
+
+        if (typeof email !== "string" || !validEmail(email.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid email address"
+            });
+        }
+
+        if (!databaseReady(res)) return;
+
+        if (!isEmailConfigured()) {
+            return res.status(503).json({
+                success: false,
+                message: "Email service is not configured yet. Please try again later."
+            });
+        }
+
+        const genericResponse = {
+            success: true,
+            message: "If an account exists for this email, a password reset link has been sent."
+        };
+
+        const user = await User.findOne({
+            email: email.trim().toLowerCase()
+        }).select("+passwordResetTokenHash +passwordResetExpiresAt");
+
+        if (!user || !user.isEmailVerified) {
+            return res.status(200).json(genericResponse);
+        }
+
+        const resetToken = createVerificationToken();
+        user.passwordResetTokenHash = resetToken.hash;
+        user.passwordResetExpiresAt = resetToken.expiresAt;
+        await user.save();
+
+        try {
+            await sendPasswordResetEmail(
+                user.email,
+                user.name,
+                resetToken.token
+            );
+        } catch (emailError) {
+            console.error("Password reset email failed:", emailError.message);
+
+            return res.status(503).json({
+                success: false,
+                message: "Could not send password reset email. Please try again later."
+            });
+        }
+
+        return res.status(200).json(genericResponse);
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.resetPassword = async (req, res, next) => {
+    try {
+        const token = req.params.token || req.body?.token;
+        const { password } = req.body || {};
+
+        if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or malformed password reset link."
+            });
+        }
+
+        if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must contain 8 to 128 characters"
+            });
+        }
+
+        if (!databaseReady(res)) return;
+
+        const resetQuery = {
+            passwordResetTokenHash: hashToken(token),
+            passwordResetExpiresAt: { $gt: new Date() },
+            isEmailVerified: true
+        };
+        const matchingUser = await User.findOne(resetQuery).select("_id");
+
+        if (!matchingUser) {
+            return res.status(400).json({
+                success: false,
+                message: "This password reset link is invalid or expired. Please request a new one."
+            });
+        }
+
+        const passwordHash = await hashPassword(password);
+        const user = await User.findOneAndUpdate(resetQuery, {
+            $set: {
+                password: passwordHash,
+                passwordResetTokenHash: null,
+                passwordResetExpiresAt: null
+            }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "This password reset link is invalid or expired. Please request a new one."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Password reset successful. You can now log in with your new password."
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body || {};
+
+        if (
+            typeof currentPassword !== "string" ||
+            !currentPassword ||
+            currentPassword.length > 128 ||
+            typeof newPassword !== "string" ||
+            newPassword.length < 8 ||
+            newPassword.length > 128
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter your current password and a new password of 8 to 128 characters."
+            });
+        }
+
+        if (!databaseReady(res)) return;
+
+        const user = await User.findById(req.user._id).select("+password");
+        if (!user || !user.isEmailVerified) {
+            return res.status(401).json({
+                success: false,
+                message: "A verified account is required to change your password."
+            });
+        }
+
+        if (!(await comparePassword(currentPassword, user.password))) {
+            return res.status(401).json({
+                success: false,
+                message: "Your current password is incorrect."
+            });
+        }
+
+        if (await comparePassword(newPassword, user.password)) {
+            return res.status(400).json({
+                success: false,
+                message: "Your new password must be different from your current password."
+            });
+        }
+
+        user.password = await hashPassword(newPassword);
+        user.passwordResetTokenHash = null;
+        user.passwordResetExpiresAt = null;
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Password changed successfully."
+        });
+    } catch (error) {
+        next(error);
+    }
 };
 
 
