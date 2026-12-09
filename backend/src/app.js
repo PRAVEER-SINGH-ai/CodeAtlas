@@ -19,7 +19,10 @@ const usersRoutes = require("./routes/usersRoutes");
 const app = express();
 
 app.use(cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: [
+        "http://localhost:5173",
+        "https://codeatlas-frontend-52zp.onrender.com"
+    ],
     credentials: true
 }));
 
