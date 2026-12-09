@@ -42,11 +42,11 @@ async function startServer() {
 
     await connectDB();
 
-    server = app.listen(PORT, () => {
+    server = app.listen(PORT, "0.0.0.0",  () => {
       console.log("\n[SERVER] Notification scheduler starting...");
       startNotificationScheduler();
 
-      console.log(`[SERVER] Running at http://localhost:${PORT}`);
+      console.log(`[SERVER] Running on port ${PORT}`);
       console.log(`[SERVER] Environment: ${process.env.NODE_ENV || "development"}`);
       console.log("[SERVER] Database-backed startup successful.\n");
     });
