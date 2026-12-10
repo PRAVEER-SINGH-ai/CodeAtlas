@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, CheckCircle2, LoaderCircle, LogOut, ShieldCheck,
-  Trash2, UserMinus, UserPlus
+  UserMinus, UserPlus
 } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
 import api, { getApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -115,7 +116,6 @@ export default function UserProfilePage() {
   const [connectionType, setConnectionType] = useState("");
   const [connectionPage, setConnectionPage] = useState(1);
   const [showDeleteForm, setShowDeleteForm] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [error, setError] = useState("");
@@ -211,13 +211,12 @@ export default function UserProfilePage() {
     }
   }
 
-  async function deleteAccount(event) {
-    event.preventDefault();
-    if (!deleteConfirmed || !deletePassword) return;
+  async function deleteAccount(credential) {
+    if (!deleteConfirmed || !credential) return;
     setError("");
     setDeletingAccount(true);
     try {
-      await api.delete("/auth/account", { data: { password: deletePassword } });
+      await api.delete("/auth/account", { data: { credential } });
       await logout();
       navigate("/login", { replace: true });
     } catch (requestError) {
@@ -355,24 +354,41 @@ export default function UserProfilePage() {
                     Continue
                   </button>
                 ) : (
-                  <form onSubmit={deleteAccount} className="mt-4 space-y-3">
-                    <label htmlFor="delete-account-password" className="block text-sm font-semibold text-slate-300">
-                      Confirm your password
-                    </label>
-                    <input id="delete-account-password" type="password" autoComplete="current-password"
-                      value={deletePassword} onChange={event => setDeletePassword(event.target.value)} required
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-rose-400" />
+                  <div className="mt-4 space-y-3">
                     <label className="flex items-start gap-2 text-sm text-slate-400">
                       <input type="checkbox" checked={deleteConfirmed}
                         onChange={event => setDeleteConfirmed(event.target.checked)} className="mt-1" />
                       I understand this action cannot be undone.
                     </label>
-                    <button type="submit" disabled={!deleteConfirmed || deletingAccount}
-                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50">
-                      {deletingAccount ? <LoaderCircle size={15} className="animate-spin" /> : <Trash2 size={15} />}
-                      {deletingAccount ? "Deleting..." : "Permanently delete account"}
-                    </button>
-                  </form>
+                    <p className="text-sm text-slate-400">
+                      Reauthenticate with the Google account linked to this profile.
+                    </p>
+                    {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                      <div className={deletingAccount || !deleteConfirmed ? "pointer-events-none opacity-50" : ""}>
+                        <GoogleLogin
+                          onSuccess={response => {
+                            if (response.credential) {
+                              deleteAccount(response.credential);
+                            } else {
+                              setError("Google did not return a sign-in credential.");
+                            }
+                          }}
+                          onError={() => setError("Google reauthentication failed. Please try again.")}
+                          useOneTap={false}
+                        />
+                      </div>
+                    ) : (
+                      <p role="alert" className="text-sm text-rose-300">
+                        Google sign-in is not configured for this deployment.
+                      </p>
+                    )}
+                    {deletingAccount && (
+                      <p className="flex items-center gap-2 text-sm text-slate-300">
+                        <LoaderCircle size={15} className="animate-spin" />
+                        Deleting account...
+                      </p>
+                    )}
+                  </div>
                 )}
               </details>
             </div>

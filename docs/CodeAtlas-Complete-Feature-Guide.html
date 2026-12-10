@@ -63,17 +63,13 @@ li { margin: 1.2mm 0; }
 <table>
 <tr><th>Route</th><th>Access</th><th>Purpose</th></tr>
 <tr><td class="route">/</td><td>Guest</td><td>Landing page, feature overview, platform strip, onboarding steps.</td></tr>
-<tr><td class="route">/login</td><td>Guest</td><td>Credentials login, remember option, verification recovery.</td></tr>
-<tr><td class="route">/register</td><td>Guest</td><td>Account registration.</td></tr>
-<tr><td class="route">/forgot-password</td><td>Guest</td><td>Request password reset email.</td></tr>
-<tr><td class="route">/reset-password/:token</td><td>Public token</td><td>Set a new password using a reset token.</td></tr>
-<tr><td class="route">/verify-email</td><td>Guest</td><td>Email verification and success state.</td></tr>
+<tr><td class="route">/login</td><td>Guest</td><td>Google sign-in for existing accounts.</td></tr>
+<tr><td class="route">/register</td><td>Guest</td><td>Google sign-in and unique username selection for new accounts.</td></tr>
 <tr><td class="route">/dashboard</td><td>Protected</td><td>Unified profile and analytics command center.</td></tr>
 <tr><td class="route">/compare</td><td>Protected</td><td>User-to-user or platform-profile comparisons.</td></tr>
 <tr><td class="route">/contests</td><td>Protected</td><td>Contest discovery, filtering, and bookmarks.</td></tr>
 <tr><td class="route">/feedback</td><td>Protected</td><td>Ratings and issue reporting.</td></tr>
 <tr><td class="route">/users/:username</td><td>Protected</td><td>Public profile, connections, editing, logout, account deletion.</td></tr>
-<tr><td class="route">/change-password</td><td>Protected</td><td>Change password while signed in.</td></tr>
 <tr><td class="route">/admin</td><td>Protected admin</td><td>User, review, issue, and platform administration.</td></tr>
 </table>
 <p class="footer-note">Source note: route inventory from <strong>frontend/src/App.jsx</strong>.</p>
@@ -89,7 +85,7 @@ li { margin: 1.2mm 0; }
   <li>Dashboard preview with system status, platform performance bars, and verified identities.</li>
   <li>Platform strip for Codeforces, LeetCode, CodeChef, AtCoder, and GeeksforGeeks.</li>
   <li>Reduced-motion support for the visual effects.</li>
-  <li>Automatic email-verification success notification.</li>
+  <li>Google sign-in entry points for account access.</li>
 </ul>
 <h2>Three-step onboarding</h2>
 <table>
@@ -117,27 +113,24 @@ li { margin: 1.2mm 0; }
 
 <section class="page">
 <h1>3. Authentication and account security</h1>
-<h2>Email and session authentication</h2>
+<h2>Google and session authentication</h2>
 <ul>
-  <li>Registration and login with email/password validation.</li>
-  <li>Lowercase email normalization for login flows.</li>
-  <li>Remember-me control.</li>
-  <li>Email verification required; a resend-verification action is available from login.</li>
-  <li>Forgot-password request and token-based reset flow.</li>
-  <li>Change password while authenticated.</li>
+  <li>Google Identity Services sign-in; the backend verifies ID tokens against the configured OAuth client ID.</li>
+  <li>Google-verified email addresses are normalized before account lookup.</li>
+  <li>New users choose a unique CodeAtlas username after Google identity verification.</li>
+  <li>New accounts receive the standard user role; existing stored roles, including admin, are preserved.</li>
   <li>Authenticated “me” endpoint and logout endpoint.</li>
   <li>HttpOnly cookie-aware frontend and CORS credential support.</li>
   <li>JWT middleware protects accounts, analytics, comparisons, notifications, feedback, and community routes where configured.</li>
 </ul>
-<h2>Password and account lifecycle</h2>
+<h2>Account lifecycle</h2>
 <table>
 <tr><th>Capability</th><th>User-facing behavior</th></tr>
-<tr><td>Delete account</td><td>Confirmation-controlled account deletion, including related user data cleanup.</td></tr>
+<tr><td>Delete account</td><td>Confirmation-controlled account deletion with Google reauthentication and related user data cleanup.</td></tr>
 <tr><td>Logout</td><td>Clears the session and redirects to the landing experience.</td></tr>
-<tr><td>Reset password</td><td>Accepts a reset token and validates confirmation passwords.</td></tr>
-<tr><td>Change password</td><td>Requires current password and new-password confirmation.</td></tr>
 <tr><td>Protected navigation</td><td>Unauthenticated users are redirected away from private pages.</td></tr>
 </table>
+<p>Configure the same Google OAuth Web client ID as <code>GOOGLE_CLIENT_ID</code> in the backend and <code>VITE_GOOGLE_CLIENT_ID</code> in the frontend. Add the deployed frontend origin to the Google OAuth authorized JavaScript origins. The backend runtime must use Node.js 22 or newer.</p>
 <div class="callout"><strong>Security headers:</strong> the backend sets <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, and a strict-origin referrer policy. JSON request bodies are limited to 10 KB.</div>
 </section>
 
@@ -507,7 +500,7 @@ li { margin: 1.2mm 0; }
   <li>The application includes demo mode for when a live backend or platform data is unavailable.</li>
   <li>Contest feeds may use cached data after a failed refresh.</li>
   <li>Cross-platform ratings must not be interpreted as directly comparable scores.</li>
-  <li>SMTP configuration is required for real verification/reset emails.</li>
+  <li>Google OAuth client IDs must be configured for both the backend and frontend to enable sign-in.</li>
   <li>MongoDB configuration is required for persistent accounts, analytics, contests, and community data.</li>
 </ul>
 <h2>Complete feature status</h2>

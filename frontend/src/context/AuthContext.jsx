@@ -86,42 +86,11 @@ export function AuthProvider({ children }) {
     );
   }, []);
 
-  const register = useCallback(async (formData) => {
+  const googleLogin = useCallback(async ({ credential, username }) => {
     setLoading(true);
 
     try {
-      const response = await api.post("/auth/register", formData);
-      return {
-        success: true,
-        requiresEmailVerification:
-          Boolean(response.data.requiresEmailVerification),
-        email: formData.email,
-        message: response.data.message
-      };
-    } catch (error) {
-      return { success: false, message: getApiError(error) };
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const resendVerification = useCallback(async (email) => {
-    try {
-      const response = await api.post("/auth/resend-verification", { email });
-      return {
-        success: true,
-        message: response.data.message
-      };
-    } catch (error) {
-      return { success: false, message: getApiError(error) };
-    }
-  }, []);
-
-  const login = useCallback(async (credentials) => {
-    setLoading(true);
-
-    try {
-      const response = await api.post("/auth/login", credentials);
+      const response = await api.post("/auth/google", { credential, username });
       saveSession(response.data);
 
       return { success: true, user: response.data.user };
@@ -129,8 +98,7 @@ export function AuthProvider({ children }) {
       return {
         success: false,
         message: getApiError(error),
-        requiresEmailVerification:
-          Boolean(error.response?.data?.requiresEmailVerification)
+        requiresUsername: Boolean(error.response?.data?.requiresUsername)
       };
     } finally {
       setLoading(false);
@@ -149,10 +117,6 @@ export function AuthProvider({ children }) {
     setUser(null);
     setDemoMode(false);
   }, []);
-
-  const completeEmailVerification = useCallback((data) => {
-    saveSession(data);
-  }, [saveSession]);
 
   const updateUser = useCallback((updates) => {
     if (!user) return;
@@ -180,11 +144,8 @@ export function AuthProvider({ children }) {
         sessionLoading,
         demoMode,
         isAuthenticated: Boolean(user),
-        register,
-        resendVerification,
-        completeEmailVerification,
         updateUser,
-        login,
+        googleLogin,
         logout,
         startDemo
       }}

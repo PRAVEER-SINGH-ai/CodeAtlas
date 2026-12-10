@@ -40,32 +40,18 @@ const userSchema = new mongoose.Schema({
     },
     password: {
         type: String,
-        required: true,
+        default: null,
+        select: false
+    },
+    googleId: {
+        type: String,
+        unique: true,
+        sparse: true,
         select: false
     },
     isEmailVerified: {
         type: Boolean,
         default: false
-    },
-    emailVerificationTokenHash: {
-        type: String,
-        default: null,
-        select: false
-    },
-    emailVerificationExpiresAt: {
-        type: Date,
-        default: null,
-        select: false
-    },
-    passwordResetTokenHash: {
-        type: String,
-        default: null,
-        select: false
-    },
-    passwordResetExpiresAt: {
-        type: Date,
-        default: null,
-        select: false
     }
 }, {
     timestamps: true

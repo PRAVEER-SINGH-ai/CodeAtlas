@@ -4,7 +4,7 @@ import {
   Code2, LogOut, UserRound, Plus, ExternalLink, Search, Star, Bug,
   Trash2, RefreshCw, Trophy, LayoutDashboard,
   Link2, AlertCircle, CheckCircle2, Clock, X,
-  Shield, LockKeyhole
+  Shield
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -764,11 +764,6 @@ export default function DashboardPage() {
                 className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-slate-500">
                 <UserRound size={17} /> Profile
               </button>
-            )}
-            {!demoMode && (
-              <Link to="/change-password" className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-200 no-underline transition hover:bg-slate-800 hover:text-sky-300">
-                <LockKeyhole size={17} /> Change password
-              </Link>
             )}
             <button type="button" onClick={() => setActiveDashboardPanel("community")}
               aria-current={activeDashboardPanel === "community" ? "page" : undefined}
