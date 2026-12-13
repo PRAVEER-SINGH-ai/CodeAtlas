@@ -15,6 +15,11 @@ import api, {
 const AuthContext = createContext(null);
 const SESSION_KEY = "codeatlas_dev_session";
 
+function removeSavedSession() {
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -23,7 +28,9 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(SESSION_KEY);
+      const savedPersistentSession = localStorage.getItem(SESSION_KEY);
+      const savedTabSession = sessionStorage.getItem(SESSION_KEY);
+      const saved = savedPersistentSession || savedTabSession;
 
       if (saved) {
         const session = JSON.parse(saved);
@@ -32,14 +39,18 @@ export function AuthProvider({ children }) {
           setDemoMode(true);
           setUser(session.user);
         } else if (session.accessToken && session.user) {
+          if (!savedPersistentSession) {
+            localStorage.setItem(SESSION_KEY, saved);
+          }
+          sessionStorage.removeItem(SESSION_KEY);
           setAccessToken(session.accessToken);
           setUser(session.user);
         } else {
-          sessionStorage.removeItem(SESSION_KEY);
+          removeSavedSession();
         }
       }
     } catch {
-      sessionStorage.removeItem(SESSION_KEY);
+      removeSavedSession();
     }
 
     setSessionLoading(false);
@@ -54,7 +65,7 @@ export function AuthProvider({ children }) {
     setUser(data.user);
     setDemoMode(false);
 
-    sessionStorage.setItem(
+    localStorage.setItem(
       SESSION_KEY,
       JSON.stringify({
         accessToken: data.accessToken,
@@ -62,6 +73,7 @@ export function AuthProvider({ children }) {
         demoMode: false
       })
     );
+    sessionStorage.removeItem(SESSION_KEY);
   }, []);
 
   const startDemo = useCallback(() => {
@@ -77,6 +89,7 @@ export function AuthProvider({ children }) {
     setUser(demoUser);
     setDemoMode(true);
 
+    localStorage.removeItem(SESSION_KEY);
     sessionStorage.setItem(
       SESSION_KEY,
       JSON.stringify({
@@ -113,7 +126,7 @@ export function AuthProvider({ children }) {
     }
 
     clearAccessToken();
-    sessionStorage.removeItem(SESSION_KEY);
+    removeSavedSession();
     setUser(null);
     setDemoMode(false);
   }, []);
@@ -126,15 +139,16 @@ export function AuthProvider({ children }) {
       id: user.id || updates.id || updates._id
     };
     setUser(updatedUser);
-    const saved = sessionStorage.getItem(SESSION_KEY);
+    const storage = demoMode ? sessionStorage : localStorage;
+    const saved = storage.getItem(SESSION_KEY);
     if (saved) {
       const session = JSON.parse(saved);
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+      storage.setItem(SESSION_KEY, JSON.stringify({
         ...session,
         user: updatedUser
       }));
     }
-  }, [user]);
+  }, [demoMode, user]);
 
   return (
     <AuthContext.Provider

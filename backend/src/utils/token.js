@@ -8,8 +8,7 @@ function generateAccessToken(userId) {
 
     return jwt.sign(
         { sub: userId },
-        process.env.JWT_ACCESS_SECRET,
-        { expiresIn: "15d" }
+        process.env.JWT_ACCESS_SECRET
     );
 }
 
